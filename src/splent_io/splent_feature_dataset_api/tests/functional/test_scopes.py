@@ -72,15 +72,17 @@ def test_a_product_that_names_the_old_scopes_offers_the_new_ones(
 
 
 def test_asking_for_write_dataset_grants_what_it_stands_for(
-    test_client, make_user, mint
+    test_client, make_user, mint, fine
 ):
+    """What it stands for that the product registers: datasets:transfer
+    only with dataset_transfer."""
     from splent_io.splent_feature_apikeys.models import ApiToken
 
     with test_client.application.app_context():
         mint(make_user(), ["write_dataset"])
         row = ApiToken.query.one()
 
-        assert row.scope_list == [WRITE, PUBLISH, TRANSFER, DELETE]
+        assert row.scope_list == fine[1:]
 
 
 def test_the_labels_are_translated(test_app):

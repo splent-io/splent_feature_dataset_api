@@ -78,6 +78,7 @@ def test_the_dataset_schema_says_every_key_v1_answers():
 
 def test_every_route_tells_apidocs_its_scope_and_answers(test_app):
     from splent_io.splent_feature_dataset_api.scopes import READ
+    from splent_io.splent_feature_dataset_api.tests.helpers import serves_transfers
 
     operations = {
         endpoint: view.openapi
@@ -85,7 +86,8 @@ def test_every_route_tells_apidocs_its_scope_and_answers(test_app):
         if endpoint.startswith("dataset_api.")
     }
 
-    assert len(operations) == 21
+    # The transfers' five only in an app with dataset_transfer (DL-17).
+    assert len(operations) == 16 + (5 if serves_transfers(test_app) else 0)
     for endpoint, operation in operations.items():
         assert operation["summary"], endpoint
         assert operation["responses"], endpoint
