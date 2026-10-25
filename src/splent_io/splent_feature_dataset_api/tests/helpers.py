@@ -16,3 +16,9 @@ def auth(token, **headers) -> dict:
 def uvl_file(content=MODEL, name="model.uvl"):
     """A model as a multipart file part."""
     return (io.BytesIO(content.encode()), name)
+
+
+def serves_transfers(app) -> bool:
+    """Whether ``app`` serves API v1's transfers: it has dataset_transfer,
+    whose offers they are (DL-17)."""
+    return "dataset_api.api_transfer_dataset_ownership" in app.view_functions

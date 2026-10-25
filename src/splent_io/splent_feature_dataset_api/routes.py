@@ -37,7 +37,6 @@ from sqlalchemy import and_, or_
 from sqlalchemy.orm import selectinload
 
 from splent_io.splent_feature_apikeys.decorators import bearer_token, resolve_token
-from splent_io.splent_feature_auth.models import User
 from splent_io.splent_feature_dataset import creation, credits, sign_in_links
 from splent_io.splent_feature_dataset.creation import FileRefused
 from splent_io.splent_feature_dataset.access import DatasetAccessPolicy
@@ -45,7 +44,6 @@ from splent_io.splent_feature_dataset.authors import authors_from_request
 from splent_io.splent_feature_dataset.errors import (
     DatasetMetadataUpdateError,
     DatasetMetadataValidationError,
-    DatasetOwnershipError,
 )
 from splent_io.splent_feature_dataset.fair_metadata import site_publisher
 from splent_io.splent_feature_dataset.idempotency import answer_once
@@ -67,7 +65,11 @@ from splent_io.splent_feature_dataset.publishing import (
     PublishDataset,
 )
 from splent_io.splent_feature_dataset.stacked import required
-from splent_io.splent_feature_dataset_api import answers, dataset_api_bp
+from splent_io.splent_feature_dataset_api import (
+    answers,
+    dataset_api_bp,
+    serve_transfers,
+)
 from splent_io.splent_feature_dataset_api.docs import (
     IDEMPOTENCY_KEY,
     PREFER,
@@ -80,7 +82,6 @@ from splent_io.splent_feature_dataset_api.pagination import (
     PAGE_PARAMETERS,
     InvalidPage,
     page_body,
-    page_links,
     page_request,
     page_schema,
     paged_list,
@@ -90,8 +91,6 @@ from splent_io.splent_feature_dataset_api.resource import (
     DATASET,
     DATASET_BY_DOI,
     FILE,
-    OFFER_OF_MINE,
-    OFFER_TO_ME,
     OWNER,
     READ_OWNER,
     api_resource,
@@ -114,9 +113,6 @@ from splent_io.splent_feature_dataset_api.schemas import (
     PublishedV1,
     PublishInV1,
     SummaryV1,
-    TransferInV1,
-    TransferListV1,
-    TransferV1,
     UploadV1,
     lineage,
     of,
@@ -126,7 +122,6 @@ from splent_io.splent_feature_dataset_api.scopes import (
     DELETE,
     PUBLISH,
     READ,
-    TRANSFER,
     WRITE,
 )
 from splent_io.splent_feature_dataset_api.trail import trailed
@@ -143,7 +138,6 @@ logger = logging.getLogger(__name__)
 
 commands = service_proxy("DatasetCommands")
 lineage_service = service_proxy("LineageService")
-transfer_service = service_proxy("TransferService")
 
 
 def _invalid(exc: FieldErrors):
@@ -641,257 +635,6 @@ api_new_dataset_version.openapi = operation(
 )
 
 
-# ── Transfers ────────────────────────────────────────────────────────────────
-
-
-def _transfer_target(values: dict):
-    """The account a transfer is aimed at, by ``user_id`` first, else by
-    ``email``, or an error answer. A deactivated account is found, so it is
-    said to be one, instead of looking like a typo in the address."""
-    if values["user_id"] is not None:
-        return db.session.get(User, int(values["user_id"])), None
-    if values["email"]:
-        return User.query.filter_by(email=values["email"].strip().lower()).first(), None
-    return None, error("A target account is required (user_id or email).", 400)
-
-
-@dataset_api_bp.route("/api/v1/datasets/<int:dataset_id>/transfer", methods=["POST"])
-@trailed("transfer_offer")
-@api_resource(TRANSFER, DATASET, OWNER)
-def api_transfer_dataset_ownership(dataset):
-    """Offer a dataset and its whole version lineage to another account."""
-    try:
-        values = TransferInV1.read(request)
-    except FieldErrors as exc:
-        return _invalid(exc)
-    new_owner, refusal = _transfer_target(values)
-    if refusal:
-        return refusal
-    if new_owner is None:
-        return error("Target account not found", 404)
-    if not new_owner.active:
-        return error("The target account is not active.", 400)
-
-    try:
-        transfer = transfer_service.request(
-            dataset, g.api_user, new_owner, message=values["message"]
-        )
-    except DatasetOwnershipError as exc:
-        return error(str(exc), 400)
-    except Exception as exc:  # noqa: BLE001 - surface storage/DB failures to the client
-        logger.exception(
-            "[API TRANSFER] Unexpected error offering dataset %s", dataset.id
-        )
-        return error(f"Unexpected error offering the transfer: {exc}", 400)
-
-    versions = lineage_service.get_lineage(dataset)
-    return jsonify(
-        {
-            **TransferV1.dump(transfer),
-            "message": "Transfer offered. It moves once the receiving account accepts.",
-            "lineage_dataset_ids": [version.id for version in versions],
-        }
-    ), 202
-
-
-api_transfer_dataset_ownership.openapi = operation(
-    "Offer a dataset and its whole version lineage to another account",
-    scope=TRANSFER,
-    description="""Nothing changes owner until the receiving account accepts;
-    it can decline, and the offering account can take the offer back.""",
-    parameters=[path_parameter("dataset_id", "Any version of the lineage to transfer")],
-    body=TransferInV1.openapi_body(),
-    responses={
-        202: (
-            "Offered, waiting for the receiving account; nothing changed owner yet",
-            {
-                **of(TransferV1),
-                "properties": {
-                    **of(TransferV1)["properties"],
-                    "lineage_dataset_ids": {
-                        "type": "array",
-                        "items": {"type": "integer"},
-                    },
-                },
-            },
-        ),
-        400: "No target account, the owner itself, an offer already pending, a "
-        "lineage that cannot move, or a body that does not fit",
-        401: TOKEN_REFUSALS[401],
-        403: "Not the owner's, or the token cannot (" + TOKEN_REFUSALS[403] + ")",
-        404: "No such dataset, or no such target account",
-    },
-)
-
-
-@dataset_api_bp.route("/api/v1/datasets/transfers", methods=["GET"])
-@api_resource(READ)
-def api_list_dataset_transfers():
-    """List the dataset transfers this account sent or received."""
-    user = g.api_user
-    try:
-        transfers = transfer_service.involving(user.id, request.args.get("status"))
-    except DatasetOwnershipError as exc:
-        return error(str(exc), 400)
-    if restricted_ids() is not None:
-        transfers = [t for t in transfers if reaches(t.dataset)]
-    paging = {}
-    # Paged only when the caller asks for a page: v1 always answered all.
-    if "page" in request.args or "per_page" in request.args:
-        try:
-            wanted = page_request()
-        except InvalidPage as exc:
-            return exc.answer()
-        paging = page_links(wanted, len(transfers))
-        transfers = paged_list(transfers, wanted)
-    incoming = [t for t in transfers if t.to_user_id == user.id]
-    outgoing = [t for t in transfers if t.from_user_id == user.id]
-    return jsonify({**TransferListV1.dump((incoming, outgoing)), **paging})
-
-
-api_list_dataset_transfers.openapi = operation(
-    "List the dataset transfers this account sent or received",
-    scope=READ,
-    description="""Newest first. With page or per_page, a page of them, and
-    the keys of every page besides (page, per_page, total, pages, next,
-    prev).""",
-    parameters=[
-        {
-            "name": "status",
-            "in": "query",
-            "required": False,
-            "description": "pending, accepted, declined or cancelled",
-            "schema": {"type": "string"},
-        },
-        *PAGE_PARAMETERS,
-    ],
-    responses={
-        200: ("The transfers, sent and received", of(TransferListV1)),
-        400: "An unknown status, or a page out of range (invalid_page)",
-        **TOKEN_REFUSALS,
-    },
-)
-
-
-def _answered(transfer, extra: dict, status: int = 200):
-    return jsonify({**TransferV1.dump(transfer), **extra}), status
-
-
-@dataset_api_bp.route(
-    "/api/v1/datasets/transfers/<int:transfer_id>/accept", methods=["POST"]
-)
-@trailed("transfer_accept", target="transfer")
-@api_resource(
-    TRANSFER,
-    OFFER_TO_ME,
-    READ_OWNER,
-    forbidden="Forbidden: this dataset was not offered to you",
-)
-def api_accept_dataset_transfer(transfer):
-    """Accept a dataset offered to this account and take over its whole
-    lineage."""
-    previous_owner_id = transfer.from_user_id
-    try:
-        versions = transfer_service.accept(transfer, g.api_user)
-    except DatasetOwnershipError as exc:
-        return error(str(exc), 400)
-    except Exception as exc:  # noqa: BLE001 - surface storage/DB failures to the client
-        logger.exception(
-            "[API TRANSFER] Unexpected error accepting transfer %s", transfer.id
-        )
-        return error(f"Unexpected error transferring ownership: {exc}", 400)
-
-    return _answered(
-        transfer,
-        {
-            "message": "Ownership transferred.",
-            "previous_owner_id": previous_owner_id,
-            "new_owner_id": g.api_user.id,
-            "transferred_dataset_ids": [version.id for version in versions],
-            "versions": lineage(versions)["versions"],
-        },
-    )
-
-
-@dataset_api_bp.route(
-    "/api/v1/datasets/transfers/<int:transfer_id>/decline", methods=["POST"]
-)
-@trailed("transfer_decline", target="transfer")
-@api_resource(
-    TRANSFER,
-    OFFER_TO_ME,
-    READ_OWNER,
-    forbidden="Forbidden: this dataset was not offered to you",
-)
-def api_decline_dataset_transfer(transfer):
-    """Decline a dataset offered to this account."""
-    try:
-        transfer_service.decline(transfer, g.api_user)
-    except DatasetOwnershipError as exc:
-        return error(str(exc), 400)
-    return _answered(transfer, {"message": "Transfer declined."})
-
-
-@dataset_api_bp.route(
-    "/api/v1/datasets/transfers/<int:transfer_id>/cancel", methods=["POST"]
-)
-@trailed("transfer_cancel", target="transfer")
-@api_resource(
-    TRANSFER,
-    OFFER_OF_MINE,
-    READ_OWNER,
-    forbidden="Forbidden: you did not offer this dataset",
-)
-def api_cancel_dataset_transfer(transfer):
-    """Withdraw a transfer this account offered."""
-    try:
-        transfer_service.cancel(transfer, g.api_user)
-    except DatasetOwnershipError as exc:
-        return error(str(exc), 400)
-    return _answered(transfer, {"message": "Transfer cancelled."})
-
-
-def _answer_of_transfer(summary: str, ok: str, who: str, extra: dict | None = None):
-    schema = of(TransferV1)
-    if extra:
-        schema = {**schema, "properties": {**schema["properties"], **extra}}
-    return operation(
-        summary,
-        scope=TRANSFER,
-        parameters=[path_parameter("transfer_id", "The pending transfer")],
-        responses={
-            200: (ok, schema),
-            400: "Resolved already, or the lineage cannot be moved",
-            401: TOKEN_REFUSALS[401],
-            403: f"Not {who}, or the token cannot ({TOKEN_REFUSALS[403]})",
-            404: "No such transfer, or one this account is no party to",
-        },
-    )
-
-
-_IDS = {"type": "array", "items": {"type": "integer"}}
-
-api_accept_dataset_transfer.openapi = _answer_of_transfer(
-    "Accept a dataset offered to this account and take over its whole lineage",
-    "Ownership transferred",
-    "the receiving account",
-    {
-        "previous_owner_id": {"type": "integer"},
-        "new_owner_id": {"type": "integer"},
-        "transferred_dataset_ids": _IDS,
-        "versions": of(LineageV1)["properties"]["versions"],
-    },
-)
-api_decline_dataset_transfer.openapi = _answer_of_transfer(
-    "Decline a dataset offered to this account",
-    "Declined: nothing changed owner",
-    "the receiving account",
-)
-api_cancel_dataset_transfer.openapi = _answer_of_transfer(
-    "Withdraw a transfer this account offered", "Withdrawn", "the offering account"
-)
-
-
 # ── Delete ───────────────────────────────────────────────────────────────────
 
 
@@ -1258,3 +1001,8 @@ api_file_metadata.openapi = operation(
         **PUBLIC_REFUSALS,
     },
 )
+
+
+# The transfers' routes, only in a product with dataset_transfer (DL-17):
+# transfers.py, added as each app registers the blueprint.
+dataset_api_bp.record(serve_transfers)

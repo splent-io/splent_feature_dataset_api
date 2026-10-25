@@ -33,6 +33,10 @@ new comes beside them:
 - **Descriptions in Markdown** (D21): the upload takes `description_markdown`
   besides 2.12's `description`, and the answers add `description_markdown`
   and `description_format` (below).
+- **Transfers through dataset_transfer** (DL-17): the five routes of the
+  transfers ask
+  [splent_feature_dataset_transfer](https://git.splent.io/splent-io/splent_feature_dataset_transfer)'s
+  `TransferService`, and are served only in a product that has it (below).
 
 ## The scopes
 
@@ -46,7 +50,7 @@ creator asks.
 | `datasets:read` | Read datasets, their versions, files and transfers | Yes |
 | `datasets:write` | Upload a dataset, as a draft | No |
 | `datasets:publish` | Publish a draft or a new version, which mints its identifier | No |
-| `datasets:transfer` | Offer a dataset to another account, and answer or take back an offer | No |
+| `datasets:transfer` | Offer a dataset to another account, and answer or take back an offer; registered only with dataset_transfer | No |
 | `datasets:delete` | Delete a draft | No |
 | `read_dataset` | uvlhub 2.12's, an alias of `datasets:read` | Never offered |
 | `write_dataset` | uvlhub 2.12's, an alias of the four that write | Never offered |
@@ -122,6 +126,35 @@ wrote (null for inherited HTML), and `description_format`, `markdown` or
 `html_legacy`. A client that shows the Markdown renders and cleans it as the
 hub does.
 
+## The transfers
+
+`/api/v1/datasets/<id>/transfer` (POST), `/api/v1/datasets/transfers`
+(GET) and `/api/v1/datasets/transfers/<id>/accept`, `/decline` and
+`/cancel` (POST) are `transfers.py`'s. The offers are dataset_transfer's
+since dataset 0.14.0, so they are added to the blueprint as each app
+registers it (`serves_transfers`, `serve_transfers` in `__init__.py`) when
+the product has dataset_transfer, with the endpoints they always had
+(`dataset_api.api_transfer_dataset_ownership`...). A product without it
+serves none of them, and registers no `datasets:transfer` scope;
+`write_dataset` still stands for it, so a key of 2.12 transfers wherever a
+hub does.
+
+They keep 2.12's methods, statuses and keys (CO-1). DL-17 changes three
+things a client can see:
+
+- An offer to an `email` with no account, or with one that is switched
+  off, and one to a `user_id` with no account behind it, is the 202 of any
+  offer, where 2.12 answered 404 "Target account not found" or 400 "The
+  target account is not active.": it is kept, reaches nobody and lapses.
+- The `to_user_id` of an offer to an `email` is null for its sender until
+  the account answers (its recipient sees its own id, and an offer to a
+  `user_id` names that id, as before), so no answer says whom an address
+  belongs to.
+- An account makes `DATASET_TRANSFER_MAX_OFFERS_PER_DAY` offers a day; one
+  more is 429 `transfer_limit`, with `Retry-After`. An offer lapses,
+  unanswered, after `DATASET_TRANSFER_EXPIRY_DAYS`: `cancelled` from then
+  on, and answering it is a 400.
+
 ## Use it in a product
 
 ```bash
@@ -133,7 +166,8 @@ API itself when this feature is installed, 0.12.0 makes the upload of
 any file (`creation.file_draft`) and the neutral names this feature reads
 (`landing_url()`, `deposition_id()`), and 0.13.0 the description's formats
 (`description_markdown`, `description_html`). Without this feature dataset still
-serves v1, deprecated, in a product with apikeys.
+serves v1, deprecated, in a product with apikeys, without its transfers since
+dataset 0.14.0. The transfers take dataset_transfer 0.1.0 or later.
 
 The line's model gets the node and its constraints from
 [docs/openhubs_spl.uvl.patch](docs/openhubs_spl.uvl.patch): `dataset_api =>

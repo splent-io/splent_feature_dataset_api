@@ -48,6 +48,12 @@ exclude = ["*.tests", "*.tests.*"]
 [tool.splent]
 cli_version = "1.43.0"
 
+# The features the tests need that no scan reads: dataset_transfer, whose
+# TransferService API v1's transfers ask (transfers.py, imported only with
+# it). Without it they are not served, and their tests skip.
+[tool.splent.test]
+features = ["dataset_transfer"]
+
 # ── Feature Contract (auto-generated) ────────────────────────────────────────
 # Run `splent feature:contract --write` to refresh it from the source.
 # A refresh keeps description, category, tags, env,
@@ -63,6 +69,9 @@ tags = ["api", "datasets", "rest", "openapi"]
 
 [tool.splent.contract.provides]
 routes     = ["/api/v1/datasets", "/api/v1/datasets/<int:dataset_id>", "/api/v1/datasets/<int:dataset_id>/files", "/api/v1/datasets/<int:dataset_id>/new-version", "/api/v1/datasets/<int:dataset_id>/publish", "/api/v1/datasets/<int:dataset_id>/summary", "/api/v1/datasets/<int:dataset_id>/transfer", "/api/v1/datasets/<int:dataset_id>/versions", "/api/v1/datasets/concept-doi/<path:concept_doi>", "/api/v1/datasets/doi/<path:doi>", "/api/v1/datasets/transfers", "/api/v1/datasets/transfers/<int:transfer_id>/accept", "/api/v1/datasets/transfers/<int:transfer_id>/cancel", "/api/v1/datasets/transfers/<int:transfer_id>/decline", "/api/v1/datasets/upload", "/api/v1/files/<int:file_id>", "/api/v1/files/<int:file_id>/metadata", "/api/v1/files/<int:file_id>/raw", "/api/v1/me/datasets"]
+# The transfers' (transfers.py), added to the blueprint as each app
+# registers it, in a product with dataset_transfer alone.
+routes_manual = ["/api/v1/datasets/<int:dataset_id>/transfer", "/api/v1/datasets/transfers", "/api/v1/datasets/transfers/<int:transfer_id>/accept", "/api/v1/datasets/transfers/<int:transfer_id>/cancel", "/api/v1/datasets/transfers/<int:transfer_id>/decline"]
 blueprints = ["dataset_api_bp"]
 models     = []
 commands   = []
@@ -74,7 +83,11 @@ docker     = []
 
 [tool.splent.contract.requires]
 features = ["apikeys>=0.10.0", "auth", "dataset>=0.13.0"]
-features_optional = ["hubfile"]
+# Its tokens are auth's accounts (apikeys'), and the line says
+# dataset_api => auth; no module of it imports auth since the transfers
+# went to dataset_transfer.
+features_manual = ["auth"]
+features_optional = ["dataset_transfer>=0.1.0", "hubfile"]
 env_vars = []
 signals  = []
 

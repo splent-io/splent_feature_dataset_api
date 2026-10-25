@@ -2,7 +2,12 @@ import pytest
 
 from splent_framework.fixtures.fixtures import *  # noqa: F401,F403
 
-from splent_io.splent_feature_dataset_api.tests.helpers import MODEL, PASSWORD, auth
+from splent_io.splent_feature_dataset_api.tests.helpers import (
+    MODEL,
+    PASSWORD,
+    auth,
+    serves_transfers,
+)
 
 
 @pytest.fixture(autouse=True)
@@ -144,3 +149,12 @@ def hubfile_model():
     from splent_io.splent_feature_hubfile.models import Hubfile
 
     return Hubfile
+
+
+@pytest.fixture
+def transfers(test_app):
+    """For a test of the transfers: skipped in an app without
+    dataset_transfer (a product that does not install it), which serves
+    none of them; test_the_move says so of that one."""
+    if not serves_transfers(test_app):
+        pytest.skip("the app has no dataset_transfer, so it serves no transfer")

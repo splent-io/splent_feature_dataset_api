@@ -18,31 +18,47 @@ from splent_io.splent_feature_dataset_api.scopes import (
     TRANSFER,
     WRITE,
 )
-from splent_io.splent_feature_dataset_api.tests.helpers import auth, uvl_file
+from splent_io.splent_feature_dataset_api.tests.helpers import (
+    auth,
+    serves_transfers,
+    uvl_file,
+)
 
 FINE = [READ, WRITE, PUBLISH, TRANSFER, DELETE]
 
 
-def test_the_fine_scopes_and_the_aliases_are_registered(test_app):
-    assert set(FINE) | {"read_dataset", "write_dataset"} <= set(registered_scopes())
+@pytest.fixture
+def fine(test_app):
+    """FINE, without datasets:transfer in an app without dataset_transfer,
+    which registers it alone."""
+    return [s for s in FINE if s != TRANSFER or serves_transfers(test_app)]
 
 
-def test_only_reading_is_a_default(test_app):
+def test_the_fine_scopes_and_the_aliases_are_registered(test_app, fine):
+    registered = set(registered_scopes())
+
+    assert set(fine) | {"read_dataset", "write_dataset"} <= registered
+    assert (TRANSFER in registered) is serves_transfers(test_app)
+
+
+def test_only_reading_is_a_default(test_app, fine):
     with test_app.app_context():
         assert READ in default_scopes()
         assert not {WRITE, PUBLISH, TRANSFER, DELETE} & set(default_scopes())
-        assert [s for s in FINE if scope_writes(s)] == FINE[1:]
+        assert [s for s in fine if scope_writes(s)] == fine[1:]
 
 
-def test_the_aliases_are_never_offered_on_their_own(test_app):
+def test_the_aliases_are_never_offered_on_their_own(test_app, fine):
     with test_app.app_context():
         offered = offered_scopes()
 
-    assert set(FINE) <= set(offered)
+    assert set(fine) <= set(offered)
     assert not {"read_dataset", "write_dataset"} & set(offered)
 
 
-def test_a_product_that_names_the_old_scopes_offers_the_new_ones(test_app, monkeypatch):
+def test_a_product_that_names_the_old_scopes_offers_the_new_ones(
+    test_app, monkeypatch, fine
+):
     """uvlhub's settings, untouched: APIKEYS_SCOPES names read_dataset and
     write_dataset, and APIKEYS_DEFAULT_SCOPES read_dataset."""
     monkeypatch.setitem(
@@ -51,7 +67,7 @@ def test_a_product_that_names_the_old_scopes_offers_the_new_ones(test_app, monke
     monkeypatch.setitem(test_app.config, "APIKEYS_DEFAULT_SCOPES", ["read_dataset"])
 
     with test_app.app_context():
-        assert [s for s in offered_scopes() if s in FINE] == FINE
+        assert [s for s in offered_scopes() if s in FINE] == fine
         assert default_scopes() == [READ]
 
 
@@ -145,6 +161,8 @@ def test_each_call_asks_for_its_own_scope(
 ):
     from splent_io.splent_feature_auth.models import User
 
+    if "transfer" in path and not serves_transfers(test_client.application):
+        pytest.skip("the app has no dataset_transfer, so it serves no transfer")
     draft = upload(token)
     with test_client.application.app_context():
         owner = User.query.filter_by(email="api@example.com").one()

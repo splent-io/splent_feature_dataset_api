@@ -6,7 +6,8 @@
 - ``datasets:publish``: publish a draft or a new version of a dataset, which
   mints an identifier that cannot be taken back.
 - ``datasets:transfer``: offer a dataset to another account, and answer or
-  take back an offer.
+  take back an offer; registered only in a product with dataset_transfer,
+  whose offers they are (DL-17).
 - ``datasets:delete``: delete a draft.
 
 The keys of uvlhub 2.12, and the marketplace's, carry ``read_dataset`` and
@@ -43,7 +44,12 @@ LEGACY = {
 ORDER = 50
 
 
-def register_scopes() -> None:
+def register_scopes(transfers: bool = True) -> None:
+    """The scopes, and their aliases. ``datasets:transfer`` only with
+    ``transfers``, a product that serves them (dataset_transfer): without
+    it no token is offered a scope nothing asks for. ``write_dataset``
+    stands for it either way, so a key of 2.12 transfers wherever a hub
+    does."""
     register_api_scope(READ, _l("Read datasets, their versions and files"), ORDER)
     register_api_scope(WRITE, _l("Upload datasets as drafts"), ORDER + 1, default=False)
     register_api_scope(
@@ -52,12 +58,13 @@ def register_scopes() -> None:
         ORDER + 2,
         default=False,
     )
-    register_api_scope(
-        TRANSFER,
-        _l("Offer datasets to other accounts, and answer offers"),
-        ORDER + 3,
-        default=False,
-    )
+    if transfers:
+        register_api_scope(
+            TRANSFER,
+            _l("Offer datasets to other accounts, and answer offers"),
+            ORDER + 3,
+            default=False,
+        )
     register_api_scope(DELETE, _l("Delete draft datasets"), ORDER + 4, default=False)
     # The labels dataset gave them while it served v1.
     register_api_scope(

@@ -79,7 +79,9 @@ def test_reads_are_not_recorded(test_client, trail, published):
     assert _api(trail) == []
 
 
-def test_a_transfer_names_its_dataset(test_client, trail, token, upload, make_user):
+def test_a_transfer_names_its_dataset(
+    test_client, trail, token, upload, make_user, transfers
+):
     draft = upload(token)
     with test_client.application.app_context():
         make_user("grace@example.com")

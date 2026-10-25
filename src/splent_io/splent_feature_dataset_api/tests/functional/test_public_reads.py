@@ -3,7 +3,7 @@ minute per address, and nothing else is."""
 
 import pytest
 
-from splent_io.splent_feature_dataset_api.tests.helpers import auth
+from splent_io.splent_feature_dataset_api.tests.helpers import auth, serves_transfers
 
 READS = [
     "/api/v1/datasets/{id}",
@@ -61,6 +61,8 @@ def test_a_draft_does_not_exist_for_a_caller_without_a_token(
 
 @pytest.mark.parametrize("path", ["/api/v1/me/datasets", "/api/v1/datasets/transfers"])
 def test_what_is_an_accounts_own_takes_a_token(test_client, path):
+    if "transfers" in path and not serves_transfers(test_client.application):
+        pytest.skip("the app has no dataset_transfer, so it serves no transfer")
     response = test_client.get(path)
 
     assert response.status_code == 401

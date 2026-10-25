@@ -3,7 +3,7 @@ served once, by this feature's endpoints, and the same bodies (CO-1)."""
 
 import pytest
 
-from splent_io.splent_feature_dataset_api.tests.helpers import auth
+from splent_io.splent_feature_dataset_api.tests.helpers import auth, serves_transfers
 
 #: The 19 frozen rules of uvlhub 2.12 (uvlhub_splent's frozen_urls.toml,
 #: rows 9 and 10) and the methods its clients call them with, plus
@@ -16,23 +16,6 @@ RULES = {
         "/api/v1/datasets/<int:dataset_id>/new-version",
         "POST",
     ): "api_new_dataset_version",
-    (
-        "/api/v1/datasets/<int:dataset_id>/transfer",
-        "POST",
-    ): "api_transfer_dataset_ownership",
-    ("/api/v1/datasets/transfers", "GET"): "api_list_dataset_transfers",
-    (
-        "/api/v1/datasets/transfers/<int:transfer_id>/accept",
-        "POST",
-    ): "api_accept_dataset_transfer",
-    (
-        "/api/v1/datasets/transfers/<int:transfer_id>/decline",
-        "POST",
-    ): "api_decline_dataset_transfer",
-    (
-        "/api/v1/datasets/transfers/<int:transfer_id>/cancel",
-        "POST",
-    ): "api_cancel_dataset_transfer",
     ("/api/v1/datasets/<int:dataset_id>", "DELETE"): "api_delete_dataset",
     ("/api/v1/datasets/doi/<path:doi>", "GET"): "api_dataset_by_doi",
     ("/api/v1/datasets/<int:dataset_id>/versions", "GET"): "api_dataset_versions",
@@ -51,6 +34,28 @@ RULES = {
     ("/api/v1/datasets", "POST"): "api_create_dataset",
 }
 
+#: The five of them about transfers, served only in a product with
+#: dataset_transfer, whose offers they are since dataset 0.14.0 (DL-17).
+TRANSFER_RULES = {
+    (
+        "/api/v1/datasets/<int:dataset_id>/transfer",
+        "POST",
+    ): "api_transfer_dataset_ownership",
+    ("/api/v1/datasets/transfers", "GET"): "api_list_dataset_transfers",
+    (
+        "/api/v1/datasets/transfers/<int:transfer_id>/accept",
+        "POST",
+    ): "api_accept_dataset_transfer",
+    (
+        "/api/v1/datasets/transfers/<int:transfer_id>/decline",
+        "POST",
+    ): "api_decline_dataset_transfer",
+    (
+        "/api/v1/datasets/transfers/<int:transfer_id>/cancel",
+        "POST",
+    ): "api_cancel_dataset_transfer",
+}
+
 
 def _serving(app, rule, method):
     return [
@@ -63,6 +68,21 @@ def _serving(app, rule, method):
 @pytest.mark.parametrize("rule, method", sorted(RULES))
 def test_each_rule_is_served_once_by_this_feature(test_app, rule, method):
     assert _serving(test_app, rule, method) == [f"dataset_api.{RULES[(rule, method)]}"]
+
+
+@pytest.mark.parametrize("rule, method", sorted(TRANSFER_RULES))
+def test_each_transfer_rule_is_served_once_with_dataset_transfer_alone(
+    test_app, rule, method
+):
+    """By this feature's endpoint in a product with dataset_transfer, by
+    nobody without it: dataset keeps no offers since 0.14.0."""
+    endpoint = f"dataset_api.{TRANSFER_RULES[(rule, method)]}"
+    from splent_io.splent_feature_dataset_api import serves_transfers as serves
+
+    with test_app.app_context():
+        assert serves() is serves_transfers(test_app)
+    expected = [endpoint] if serves_transfers(test_app) else []
+    assert _serving(test_app, rule, method) == expected
 
 
 def test_dataset_serves_none_of_them(test_app):
@@ -82,7 +102,8 @@ def test_every_view_is_out_of_csrf(test_app, monkeypatch):
     monkeypatch.setitem(test_app.config, "WTF_CSRF_ENABLED", True)
     monkeypatch.setitem(test_app.extensions, "splent_csrf", None)
     exempt = CSRFManager.prepare(test_app)._exempt_views
-    for endpoint in RULES.values():
+    served = {**RULES, **(TRANSFER_RULES if serves_transfers(test_app) else {})}
+    for endpoint in served.values():
         view = test_app.view_functions[f"dataset_api.{endpoint}"]
         assert f"{view.__module__}.{view.__name__}" in exempt, endpoint
 

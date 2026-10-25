@@ -81,3 +81,11 @@ a new part of `/api` follows this policy and documents its routes with an
   HTML: the description rendered and cleaned, whichever its format. A
   `description` a client sends is HTML, as 2.12 took it, kept as inherited
   HTML.
+- **dataset_api 0.4.0 (DL-17).** The transfers ask dataset_transfer, and are
+  served only in a product that has it; `datasets:transfer` is registered
+  with it alone. Changed, as DL-17 asks and CO-1 lets (methods, statuses of
+  what succeeds and keys stay): an offer to an `email` or a `user_id` with no
+  account that may sign in answers 202, as any offer, where it answered 404
+  or 400; `to_user_id` is null for the sender of an offer to an `email` until
+  the account answers. Added: 429 `transfer_limit`, with `Retry-After`, past
+  an account's offers of the day; a 400 for answering an offer that lapsed.

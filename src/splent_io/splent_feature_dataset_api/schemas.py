@@ -27,11 +27,10 @@ from __future__ import annotations
 from functools import cached_property
 from typing import Callable, NamedTuple
 
-from flask import url_for
+from flask import g, url_for
 
 from splent_io.splent_feature_dataset import descriptions
 from splent_io.splent_feature_dataset.creation import TITLE_MAX_LENGTH
-from splent_io.splent_feature_dataset.models import DatasetTransferRequest
 from splent_io.splent_feature_dataset.sizes import human_size
 from splent_io.splent_feature_dataset.urls import download_url, site_root
 
@@ -68,6 +67,13 @@ def date_time(description: str = "") -> dict:
 
 def _described(description: str) -> dict:
     return {"description": description} if description else {}
+
+
+def _caller_id() -> int | None:
+    """The id of the account a call is made for, which a transfer names its
+    recipient to as it may know it."""
+    user = g.get("api_user")
+    return getattr(user, "id", None)
 
 
 def _iso(value) -> str | None:
@@ -638,7 +644,17 @@ TransferV1 = Schema(
         Field("transfer_id", integer(), lambda t: t.id),
         Field("dataset_id", integer(), lambda t: t.dataset_id),
         Field("from_user_id", integer(), lambda t: t.from_user_id),
-        Field("to_user_id", integer(), lambda t: t.to_user_id),
+        Field(
+            "to_user_id",
+            nullable(
+                integer(
+                    "The account it was offered to. Null for its sender while an "
+                    "offer to an email waits for an answer, so no answer says "
+                    "whether the address has an account (DL-17)"
+                )
+            ),
+            lambda t: t.to_user_id_seen_by(_caller_id()),
+        ),
         Field(
             "status",
             nullable(string("pending, accepted, declined or cancelled")),
@@ -735,7 +751,10 @@ class In(NamedTuple):
         return schema
 
 
-TRANSFER_MESSAGE_MAX_LENGTH = DatasetTransferRequest.message.type.length
+#: The longest note of an offer: its column's, dataset_transfer's
+#: MESSAGE_LENGTH, as uvlhub 2.12 kept it. A literal, so the schemas import
+#: in a product without dataset_transfer.
+TRANSFER_MESSAGE_MAX_LENGTH = 500
 
 
 class RequestSchema:

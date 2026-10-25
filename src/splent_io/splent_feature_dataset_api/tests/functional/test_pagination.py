@@ -76,7 +76,7 @@ def test_the_files_page_the_same_way(test_client, published):
     assert body["next"] is None
 
 
-def test_the_transfers_page_only_when_asked(test_client, token):
+def test_the_transfers_page_only_when_asked(test_client, token, transfers):
     whole = test_client.get(
         "/api/v1/datasets/transfers", headers=auth(token)
     ).get_json()
