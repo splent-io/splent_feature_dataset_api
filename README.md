@@ -34,6 +34,55 @@ new comes beside them:
   besides 2.12's `description`, and the answers add `description_markdown`
   and `description_format` (below).
 
+## The scopes
+
+Each kind of call asks for its own scope, registered with apikeys from
+`scopes.py`. Only reading is a default; the others, which change things,
+are registered with `default=False`, so a token gets them only when its
+creator asks.
+
+| Scope | Lets a token | Default |
+|-------|--------------|---------|
+| `datasets:read` | Read datasets, their versions, files and transfers | Yes |
+| `datasets:write` | Upload a dataset, as a draft | No |
+| `datasets:publish` | Publish a draft or a new version, which mints its identifier | No |
+| `datasets:transfer` | Offer a dataset to another account, and answer or take back an offer | No |
+| `datasets:delete` | Delete a draft | No |
+| `read_dataset` | uvlhub 2.12's, an alias of `datasets:read` | Never offered |
+| `write_dataset` | uvlhub 2.12's, an alias of the four that write | Never offered |
+
+A token limited to some of its owner's datasets acts on those alone, a
+lineage at a time, and reads the rest only where anyone may.
+
+## How a route is written
+
+Each route says what it needs to the resource layer (`resource.py`), which
+resolves the token, loads what the route acts on, asks dataset's access
+policy and the token's reach, and refuses the way v1 always did:
+
+```python
+@dataset_api_bp.route("/api/v1/datasets/<int:dataset_id>/publish", methods=["POST"])
+@trailed("publish")
+@api_resource(PUBLISH, DATASET, OWNER)
+def api_publish_dataset(dataset):
+    ...
+```
+
+Every body is built from a versioned schema (`DatasetV1`, `LineageV1`,
+`TransferV1`...), and the route's `openapi` attribute, an OpenAPI 3.1
+operation as data (`docs.py`), hands the same schema to apidocs, so the
+document cannot drift from the answer. `@trailed` records every write once
+it is answered, whatever the answer, with the framework's `record_event`:
+the action `api.<operation>` (`api.publish`), so the trail's screen narrows
+to them with `api.`, and the token's id and prefix, never the token.
+
+v1 only grows: a new route, key or optional parameter. What would break a
+client goes to a v2 served beside it, and each route of v1 it replaces
+answers with `Deprecation`, `Sunset` once decided, and a `Link` to why
+([docs/versioning.md](docs/versioning.md)). `GET /api/v1/files/<id>/metadata`,
+which no feature can answer since uvl merged the UVL layer, is deprecated
+and kept while uvlhub's frozen manifest lists it.
+
 ## The upload
 
 On a hub with the UVL layer (uvl's `FlamapyService`, `uploads.takes_uvl`),
@@ -88,7 +137,12 @@ serves v1, deprecated, in a product with apikeys.
 
 The line's model gets the node and its constraints from
 [docs/openhubs_spl.uvl.patch](docs/openhubs_spl.uvl.patch): `dataset_api =>
-apikeys`, `auth` and `dataset`, and dataset no longer requires apikeys.
+apikeys`, `auth` and `dataset`, and dataset no longer requires apikeys. The
+working copy of `openhubs_spl.uvl` has it, as an optional feature of
+`repositorio`; the published version 9 does not yet. A hub without an API
+leaves both dataset_api and apikeys out. It uses hubfile for the files when
+the product has it, and its writes reach the trail when the product has
+audit.
 
 ### Settings
 
