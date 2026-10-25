@@ -29,6 +29,7 @@ from typing import Callable, NamedTuple
 
 from flask import url_for
 
+from splent_io.splent_feature_dataset import descriptions
 from splent_io.splent_feature_dataset.creation import TITLE_MAX_LENGTH
 from splent_io.splent_feature_dataset.models import DatasetTransferRequest
 from splent_io.splent_feature_dataset.sizes import human_size
@@ -228,8 +229,13 @@ DatasetV1 = Schema(
         ),
         Field(
             "description",
-            nullable(string("Sanitised HTML")),
-            lambda s: s.meta.description,
+            nullable(
+                string(
+                    "HTML, as v1 always answered it: the description rendered "
+                    "and cleaned, its Markdown or the HTML inherited from 2.12"
+                )
+            ),
+            lambda s: str(s.meta.description_html),
         ),
         Field(
             "authors",
@@ -322,6 +328,23 @@ DatasetV1 = Schema(
             "landing_url",
             nullable(string("Its landing page, null for a draft", format="uri")),
             lambda s: s.dataset.landing_url() if s.dataset.is_synchronized() else None,
+        ),
+        # Since dataset 0.13.0 (D21): the description as its author wrote it.
+        Field(
+            "description_markdown",
+            nullable(
+                string(
+                    "The Markdown its author wrote, null for a description "
+                    "inherited from uvlhub 2.12 as HTML. A client that shows "
+                    "it renders and cleans it, as the hub does"
+                )
+            ),
+            lambda s: s.meta.description_markdown,
+        ),
+        Field(
+            "description_format",
+            string("markdown, or html_legacy", enum=["markdown", "html_legacy"]),
+            lambda s: descriptions.of(s.meta)[1],
         ),
     ],
     "A dataset, as the list and the detail answer it",
@@ -824,8 +847,16 @@ UploadV1 = RequestSchema(
         In(
             "description",
             "str",
-            "Optional draft description",
+            "Optional draft description, HTML as a client of uvlhub 2.12 sends "
+            "it: cleaned, and kept as inherited HTML",
             wrong_type="description must be a string.",
+        ),
+        In(
+            "description_markdown",
+            "str",
+            "Optional draft description in Markdown (D21), which wins over "
+            "description when both come",
+            wrong_type="description_markdown must be a string.",
         ),
         In(
             "filename",

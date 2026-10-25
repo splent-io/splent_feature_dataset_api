@@ -30,6 +30,9 @@ new comes beside them:
 - **The upload of any file** (H11): on a hub without the UVL layer,
   `/api/v1/datasets/upload` takes a file of any kind the hub takes, which
   hubfile's ingest takes or refuses (below).
+- **Descriptions in Markdown** (D21): the upload takes `description_markdown`
+  besides 2.12's `description`, and the answers add `description_markdown`
+  and `description_format` (below).
 
 ## The upload
 
@@ -47,16 +50,40 @@ name (`HUBFILE_FILE_EXTENSIONS`; `["*"]` takes any), its size (a 413 past
 what its type takes) and the type's check. `uvl_content` there is a 400:
 such a hub takes no UVL model. Both answer `files_created` besides.
 
+## The description
+
+A dataset's description is Markdown, or the HTML uvlhub 2.12 stored, kept
+as it is until its owner edits it (dataset's `descriptions.py`, D21). The
+upload takes either:
+
+| Key | What it is | Stored as |
+|-----|------------|-----------|
+| `description_markdown` | Markdown, the new key | `markdown`, as written |
+| `description` | HTML, as a client of 2.12 sends it | `html_legacy`, cleaned by dataset's sanitiser |
+
+With both, `description_markdown` wins, so a client that sends both is read
+alike by a hub of 2.12, which knows only `description`, and by this one.
+Each is at most 16,000 characters.
+
+The answers (DatasetV1, OwnDatasetV1) keep `description` as v1 always
+answered it, HTML: the description rendered and cleaned by dataset's
+sanitiser, whichever its format, which a 2.12 client draws as it did. After
+the keys v1 had they add `description_markdown`, the Markdown its author
+wrote (null for inherited HTML), and `description_format`, `markdown` or
+`html_legacy`. A client that shows the Markdown renders and cleans it as the
+hub does.
+
 ## Use it in a product
 
 ```bash
 splent feature:add splent_feature_dataset_api
 ```
 
-It requires apikeys 0.10.0 and dataset 0.12.0: 0.11.0 stopped serving the
-API itself when this feature is installed, and 0.12.0 makes the upload of
+It requires apikeys 0.10.0 and dataset 0.13.0: 0.11.0 stopped serving the
+API itself when this feature is installed, 0.12.0 makes the upload of
 any file (`creation.file_draft`) and the neutral names this feature reads
-(`landing_url()`, `deposition_id()`). Without this feature dataset still
+(`landing_url()`, `deposition_id()`), and 0.13.0 the description's formats
+(`description_markdown`, `description_html`). Without this feature dataset still
 serves v1, deprecated, in a product with apikeys.
 
 The line's model gets the node and its constraints from

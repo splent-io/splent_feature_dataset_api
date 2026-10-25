@@ -287,6 +287,7 @@ def _upload(user, token_owner):
             uvl_content,
             filename=filename,
             description=description,
+            description_markdown=values["description_markdown"],
             authors=authors,
             api_publisher=token_owner,
         )
@@ -343,6 +344,7 @@ def _upload_file(user, token_owner, values):
             filename,
             content,
             description=values["description"] or "",
+            description_markdown=values["description_markdown"],
             authors=authors,
             api_publisher=token_owner,
         )

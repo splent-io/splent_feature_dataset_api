@@ -75,3 +75,9 @@ a new part of `/api` follows this policy and documents its routes with an
   request, `code` and `fields` on a body that does not fit, `Deprecation` on
   `/api/v1/files/<id>/metadata`. A `DELETE` of a dataset that does not exist
   answers v1's JSON 404 instead of the HTML error page.
+- **dataset_api 0.3.0 (D21).** Added: the upload's `description_markdown`, a
+  description in Markdown, which wins over `description`; the answers'
+  `description_markdown` and `description_format`. `description` is still
+  HTML: the description rendered and cleaned, whichever its format. A
+  `description` a client sends is HTML, as 2.12 took it, kept as inherited
+  HTML.
