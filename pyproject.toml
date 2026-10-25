@@ -7,14 +7,10 @@ name = "splent_feature_dataset_api"
 version = "0.4.0"
 readme = "README.md"
 requires-python = ">=3.13"
-# The license of the SPLENT catalog. COPYING.LESSER and COPYING hold its
-# text; replace them and this line to publish under another license.
 license = "LGPL-3.0-or-later"
 license-files = ["COPYING", "COPYING.LESSER"]
 
 dependencies = [
-    # record_event, the audit trail every write of the API goes to (AP-10),
-    # came in 1.25.0, with the CSRF exemption a view declares at import.
     "splent_framework>=1.25.0",
 ]
 
@@ -26,11 +22,6 @@ include-package-data = true
 where = ["src"]
 exclude = ["*.tests", "*.tests.*"]
 
-# The files the package carries besides its modules. MANIFEST.in, which
-# feature:sync-template rewrites, ships the assets, templates, translations
-# and migrations. This table is the feature's own: a file type only this
-# feature ships (a runtime, the wheels it installs) goes here and survives
-# the sync. The licenses of what is vendored are in both.
 [tool.setuptools.package-data]
 "splent_io.splent_feature_dataset_api" = [
     "assets/vendor/**/LICENSE*",
@@ -48,19 +39,9 @@ exclude = ["*.tests", "*.tests.*"]
 [tool.splent]
 cli_version = "1.43.0"
 
-# The features the tests need that no scan reads: dataset_transfer, whose
-# TransferService API v1's transfers ask (transfers.py, imported only with
-# it). Without it they are not served, and their tests skip.
 [tool.splent.test]
 features = ["dataset_transfer"]
 
-# ── Feature Contract (auto-generated) ────────────────────────────────────────
-# Run `splent feature:contract --write` to refresh it from the source.
-# A refresh keeps description, category, tags, env,
-# requires.features_manual (dependencies invisible to static analysis),
-# requires.features_optional (what the scan infers is added to it)
-# and provides.routes_manual (routes built from configuration at
-# registration time, which have no literal path to find in source).
 [tool.splent.contract]
 description = "REST API v1 of the datasets and their files, out of dataset: fine token scopes, public reads of what is published, tokens limited to some datasets, versioned schemas and the audit trail of every write"
 archetype = "light"
@@ -69,8 +50,6 @@ tags = ["api", "datasets", "rest", "openapi"]
 
 [tool.splent.contract.provides]
 routes     = ["/api/v1/datasets", "/api/v1/datasets/<int:dataset_id>", "/api/v1/datasets/<int:dataset_id>/files", "/api/v1/datasets/<int:dataset_id>/new-version", "/api/v1/datasets/<int:dataset_id>/publish", "/api/v1/datasets/<int:dataset_id>/summary", "/api/v1/datasets/<int:dataset_id>/transfer", "/api/v1/datasets/<int:dataset_id>/versions", "/api/v1/datasets/concept-doi/<path:concept_doi>", "/api/v1/datasets/doi/<path:doi>", "/api/v1/datasets/transfers", "/api/v1/datasets/transfers/<int:transfer_id>/accept", "/api/v1/datasets/transfers/<int:transfer_id>/cancel", "/api/v1/datasets/transfers/<int:transfer_id>/decline", "/api/v1/datasets/upload", "/api/v1/files/<int:file_id>", "/api/v1/files/<int:file_id>/metadata", "/api/v1/files/<int:file_id>/raw", "/api/v1/me/datasets"]
-# The transfers' (transfers.py), added to the blueprint as each app
-# registers it, in a product with dataset_transfer alone.
 routes_manual = ["/api/v1/datasets/<int:dataset_id>/transfer", "/api/v1/datasets/transfers", "/api/v1/datasets/transfers/<int:transfer_id>/accept", "/api/v1/datasets/transfers/<int:transfer_id>/cancel", "/api/v1/datasets/transfers/<int:transfer_id>/decline"]
 blueprints = ["dataset_api_bp"]
 models     = []
@@ -83,9 +62,6 @@ docker     = []
 
 [tool.splent.contract.requires]
 features = ["apikeys>=0.10.0", "auth", "dataset>=0.13.0"]
-# Its tokens are auth's accounts (apikeys'), and the line says
-# dataset_api => auth; no module of it imports auth since the transfers
-# went to dataset_transfer.
 features_manual = ["auth"]
 features_optional = ["dataset_transfer>=0.1.0", "hubfile"]
 env_vars = []
@@ -98,20 +74,4 @@ models    = []
 hooks     = []
 routes    = true
 
-# ── Configuration ─────────────────────────────────────────────────────────────
-# What this feature reads from the environment, and what it falls back to.
-# One line per variable, the value being the default.
-#
-# This is where a default belongs, whether or not the feature ships a
-# container: docker/.env.example only exists for features that bring a
-# service, and a setting is not infrastructure. A product overrides any of
-# these in its own [tool.splent.config]; it never copies the ones it agrees
-# with. `splent product:env --merge` and `splent product:build` both read
-# this, so dev and deploy see the same values.
-#
-# Types map to what an env file can hold: true becomes "true", a list
-# becomes a comma separated string. A table, a list of tables and a list
-# item with a comma cannot, and stop the merge: write one key per value.
-# Keys ending in _HOST_PORT get the product's port offset, so two products
-# can run at once.
 [tool.splent.config]
