@@ -1,0 +1,54 @@
+# Spanish translations for splent_feature_dataset_api.
+# Copyright (C) 2026 ORGANIZATION
+# This file is distributed under the same license as the PROJECT project.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: PROJECT VERSION\n"
+"Report-Msgid-Bugs-To: EMAIL@ADDRESS\n"
+"POT-Creation-Date: 2026-10-25 10:59+0000\n"
+"PO-Revision-Date: 2026-10-25 10:58+0000\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: es\n"
+"Language-Team: es <LL@li.org>\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.18.0\n"
+
+#: src/splent_io/splent_feature_dataset_api/__init__.py:23
+msgid "Datasets"
+msgstr "Datasets"
+
+#: src/splent_io/splent_feature_dataset_api/scopes.py:47
+msgid "Read datasets, their versions and files"
+msgstr "Leer los datasets, sus versiones y ficheros"
+
+#: src/splent_io/splent_feature_dataset_api/scopes.py:48
+msgid "Upload datasets as drafts"
+msgstr "Subir datasets como borradores"
+
+#: src/splent_io/splent_feature_dataset_api/scopes.py:51
+msgid "Publish datasets and their new versions, minting their identifiers"
+msgstr ""
+"Publicar datasets y sus nuevas versiones, con lo que reciben su "
+"identificador"
+
+#: src/splent_io/splent_feature_dataset_api/scopes.py:57
+msgid "Offer datasets to other accounts, and answer offers"
+msgstr "Ofrecer datasets a otras cuentas y responder a las ofertas"
+
+#: src/splent_io/splent_feature_dataset_api/scopes.py:61
+msgid "Delete draft datasets"
+msgstr "Borrar datasets en borrador"
+
+#: src/splent_io/splent_feature_dataset_api/scopes.py:65
+msgid "Read datasets and their files"
+msgstr "Leer datasets y sus ficheros"
+
+#: src/splent_io/splent_feature_dataset_api/scopes.py:71
+msgid "Upload, publish and version datasets"
+msgstr "Subir, publicar y versionar datasets"
+
