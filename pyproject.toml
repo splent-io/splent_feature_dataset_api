@@ -73,7 +73,7 @@ translations = ["es"]
 docker     = []
 
 [tool.splent.contract.requires]
-features = ["apikeys>=0.10.0", "auth", "dataset>=0.11.0"]
+features = ["apikeys>=0.10.0", "auth", "dataset>=0.12.0"]
 features_optional = ["hubfile"]
 env_vars = []
 signals  = []

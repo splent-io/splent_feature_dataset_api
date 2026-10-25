@@ -1,11 +1,15 @@
 """The model a call of API v1 sends, checked before anything is written.
 
-A model sent with a token is checked here, synchronously, before the draft
-exists or a version is published: a new version mints a permanent
-identifier, so what does not parse is refused at the door. The check is
-the UVL layer's (uvl's FlamapyService); a product without it takes the
-model as it comes. The flamapyIDE's session upload is not checked here, as
-it never was: the IDE checks its own models.
+On a hub with the UVL layer (takes_uvl), the upload takes a UVL model, as
+uvlhub's always has. A model sent with a token is checked here,
+synchronously, before the draft exists or a version is published: a new
+version mints a permanent identifier, so what does not parse is refused at
+the door. The check is uvl's (its FlamapyService). The flamapyIDE's session
+upload is not checked here, as it never was: the IDE checks its own models.
+
+On a hub without it, the upload takes a file of any kind the hub takes, and
+hubfile's ingest checks it as it checks every file that comes in
+(dataset's creation.file_draft).
 """
 
 import os
@@ -23,6 +27,11 @@ UVL_MAX_BYTES = 1 * 1024 * 1024
 
 TOO_LARGE = "UVL file too large (max 1 MB)."
 NOT_UTF8 = "UVL file must be UTF-8 encoded."
+
+
+def takes_uvl() -> bool:
+    """Whether the hub has the UVL layer: uvl registers FlamapyService."""
+    return optional("FlamapyService") is not None
 
 
 def check_uvl(uvl_content: str, filename: str | None) -> str | None:

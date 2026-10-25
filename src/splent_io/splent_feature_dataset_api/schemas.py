@@ -275,7 +275,7 @@ DatasetV1 = Schema(
         Field(
             "url",
             string("Its landing page. A draft's names /doi/None (v1)", format="uri"),
-            lambda s: s.dataset.get_uvlhub_doi(),
+            lambda s: s.dataset.landing_url(),
         ),
         Field(
             "download",
@@ -288,7 +288,7 @@ DatasetV1 = Schema(
         Field(
             "zenodo",
             nullable(string("Its record at its provider", format="uri")),
-            lambda s: s.dataset.get_zenodo_url(),
+            lambda s: s.dataset.record_url(),
         ),
         Field("files", array(of(FileV1)), lambda s: FileV1.many(s.files)),
         Field("files_count", integer(), lambda s: len(s.files)),
@@ -321,9 +321,7 @@ DatasetV1 = Schema(
         Field(
             "landing_url",
             nullable(string("Its landing page, null for a draft", format="uri")),
-            lambda s: s.dataset.get_uvlhub_doi()
-            if s.dataset.is_synchronized()
-            else None,
+            lambda s: s.dataset.landing_url() if s.dataset.is_synchronized() else None,
         ),
     ],
     "A dataset, as the list and the detail answer it",
@@ -416,16 +414,14 @@ PublishedV1 = Schema(
         Field(
             "deposition_id",
             nullable(integer()),
-            lambda pair: pair[0].ds_meta_data.deposition_id,
+            lambda pair: pair[0].deposition_id(),
         ),
         Field("files", array(of(PublicFileV1)), lambda pair: public_files(pair[0])),
         # Since dataset 0.7.0.
         Field("pid", nullable(string()), lambda pair: pair[0].get_pid()),
         Field("pid_scheme", nullable(string()), lambda pair: _pid_scheme(pair[0])),
         Field("provider", nullable(string()), lambda pair: pair[0].provider),
-        Field(
-            "landing_url", string(format="uri"), lambda pair: pair[0].get_uvlhub_doi()
-        ),
+        Field("landing_url", string(format="uri"), lambda pair: pair[0].landing_url()),
     ],
     "What publish answers for a dataset it published, with the identifier it was minted under",
 )
@@ -451,7 +447,7 @@ NewVersionV1 = Schema(
         Field("pid", nullable(string()), lambda v: v.get_pid()),
         Field("pid_scheme", nullable(string()), lambda v: _pid_scheme(v)),
         Field("provider", nullable(string()), lambda v: v.provider),
-        Field("landing_url", string(format="uri"), lambda v: v.get_uvlhub_doi()),
+        Field("landing_url", string(format="uri"), lambda v: v.landing_url()),
     ],
     "The version new-version published",
 )
@@ -466,6 +462,11 @@ DraftV1 = Schema(
             "feature_models_created",
             integer("The UVL models of the draft (uvl's), 0 without the UVL layer"),
             lambda d: len(getattr(d, "feature_models", None) or []),
+        ),
+        Field(
+            "files_created",
+            integer("The files of the draft, whatever their kind"),
+            lambda d: len(d.files()),
         ),
         Field(
             "authors",
@@ -835,14 +836,22 @@ UploadV1 = RequestSchema(
         In(
             "uvl_file",
             "file",
-            "The model to import (also taken as file)",
+            "The file to import, a UVL model on a hub with the UVL layer (also "
+            "taken as file)",
             aliases=("file",),
         ),
         In(
             "uvl_content",
             "str",
-            "Raw model text when no file is sent",
+            "Raw model text when no file is sent, on a hub with the UVL layer",
             wrong_type="uvl_content must be a string.",
+        ),
+        In(
+            "content",
+            "str",
+            "Raw text of the file when no file is sent, named by filename (the "
+            "model's on a hub with the UVL layer)",
+            wrong_type="content must be a string.",
         ),
         In(
             "authors",

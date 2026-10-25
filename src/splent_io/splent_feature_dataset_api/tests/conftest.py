@@ -81,7 +81,9 @@ def token(test_client, make_user, mint):
 
 @pytest.fixture
 def upload(test_client):
-    """Upload a draft with ``token``; answers its id."""
+    """Upload a draft with ``token``; answers its id. The model goes as
+    ``content``, which a hub takes with the UVL layer (as uvl_content) and
+    without it (as the text of model.uvl)."""
 
     def _upload(token, title="API model", content=MODEL, authors=None):
         response = test_client.post(
@@ -90,7 +92,7 @@ def upload(test_client):
             json={
                 "title": title,
                 "filename": "model.uvl",
-                "uvl_content": content,
+                "content": content,
                 "authors": authors
                 if authors is not None
                 else [{"name": "Lovelace, Ada"}],

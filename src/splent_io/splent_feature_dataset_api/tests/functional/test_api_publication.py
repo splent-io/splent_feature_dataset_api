@@ -30,14 +30,15 @@ def _auth(token, **headers):
 
 def _draft(test_client, token, title="API model") -> int:
     # The account has no profile to credit, so the upload names its author:
-    # a dataset that is not anonymous is published with one at least.
+    # a dataset that is not anonymous is published with one at least. The
+    # model goes as content, which a hub takes with the UVL layer or without.
     response = test_client.post(
         "/api/v1/datasets/upload",
         headers=_auth(token),
         json={
             "title": title,
             "filename": "model.uvl",
-            "uvl_content": MODEL,
+            "content": MODEL,
             "authors": [{"name": "Lovelace, Ada"}],
         },
     )
@@ -295,7 +296,7 @@ def test_a_key_whose_publication_was_pending_answers_how_it_ended(
 def test_the_upload_with_a_key_makes_one_draft(test_client, token, provider):
     from splent_io.splent_feature_dataset.models import DataSet
 
-    payload = {"title": "Once", "filename": "model.uvl", "uvl_content": MODEL}
+    payload = {"title": "Once", "filename": "model.uvl", "content": MODEL}
     headers = _auth(token, **{"Idempotency-Key": "up-1"})
 
     first = test_client.post("/api/v1/datasets/upload", headers=headers, json=payload)

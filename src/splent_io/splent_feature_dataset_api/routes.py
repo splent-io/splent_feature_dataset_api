@@ -39,6 +39,7 @@ from sqlalchemy.orm import selectinload
 from splent_io.splent_feature_apikeys.decorators import bearer_token, resolve_token
 from splent_io.splent_feature_auth.models import User
 from splent_io.splent_feature_dataset import creation, credits, sign_in_links
+from splent_io.splent_feature_dataset.creation import FileRefused
 from splent_io.splent_feature_dataset.access import DatasetAccessPolicy
 from splent_io.splent_feature_dataset.authors import authors_from_request
 from splent_io.splent_feature_dataset.errors import (
@@ -134,6 +135,7 @@ from splent_io.splent_feature_dataset_api.uploads import (
     TOO_LARGE,
     UVL_MAX_BYTES,
     check_uvl,
+    takes_uvl,
 )
 from splent_io.splent_feature_dataset_api.versioning import deprecated
 
@@ -202,7 +204,8 @@ def _sign_in_required():
 @trailed("upload")
 @exempt
 def api_upload_dataset():
-    """Create a draft dataset from a UVL model."""
+    """Create a draft dataset from a file: a UVL model on a hub with the UVL
+    layer."""
     # Two ways in: flamapyIDE's session (cookie), and a token with
     # datasets:write. Only the token runs the synchronous check of the
     # model, so the IDE's flow keeps its behaviour. A token counts in any
@@ -225,23 +228,30 @@ def api_upload_dataset():
 @trailed("upload")
 @api_resource(WRITE, creates=True)
 def api_create_dataset():
-    """Create a draft dataset from a UVL model, with a token alone."""
+    """Create a draft dataset from a file, with a token alone."""
     return answer_once(g.api_user, lambda resumed: _upload(g.api_user, g.api_user))
 
 
 def _upload(user, token_owner):
     """The upload once its caller is known: ``token_owner`` when a token
-    made it, None for the IDE's session."""
+    made it, None for the IDE's session. A UVL model on a hub with the UVL
+    layer, as uvlhub's upload always took, and any file otherwise
+    (_upload_file)."""
     try:
         values = UploadV1.read(request)
     except FieldErrors as exc:
         return _invalid(exc)
+    if not takes_uvl():
+        return _upload_file(user, token_owner, values)
     payload = request.get_json(silent=True) if request.is_json else {}
     uploaded_file = values["uvl_file"]
     title = values["title"]
     description = values["description"] or ""
     filename = values["filename"]
+    # content is the name of the text on any hub; uvl_content, uvlhub's.
     uvl_content = values["uvl_content"]
+    if uvl_content is None:
+        uvl_content = values["content"]
 
     if uploaded_file:
         filename = uploaded_file.filename or filename
@@ -289,22 +299,84 @@ def _upload(user, token_owner):
     return jsonify(DraftV1.dump(dataset)), 201
 
 
+def _upload_file(user, token_owner, values):
+    """The upload on a hub without the UVL layer: one file of any kind the
+    hub takes, as a file (``file``, or ``uvl_file``) or as the text of one
+    (``content``) named by ``filename``. Its bytes are kept as they came,
+    and hubfile's ingest says whether the hub takes it: its type, by its
+    name (HUBFILE_FILE_EXTENSIONS on a hub of any file), its size (413) and
+    the type's check (creation.file_draft). ``uvl_content`` names a UVL
+    model, which such a hub does not take."""
+    if values["uvl_content"] is not None:
+        return error(
+            "This hub takes no UVL model: send the file as file, or its text "
+            "as content with its filename.",
+            400,
+        )
+    uploaded_file = values["uvl_file"]
+    filename = values["filename"]
+    if uploaded_file:
+        filename = uploaded_file.filename or filename
+        content = uploaded_file.read()
+    elif values["content"] is not None:
+        if not filename:
+            return error("Name the file the content is with filename.", 400)
+        content = values["content"].encode("utf-8")
+    else:
+        return error("Send the file as file, or its text as content.", 400)
+
+    title = values["title"]
+    if not title:
+        stem = os.path.splitext(os.path.basename(filename or ""))[0]
+        title = stem.replace("_", " ").strip() or "Imported file"
+
+    payload = request.get_json(silent=True) if request.is_json else {}
+    try:
+        authors = authors_from_request(payload, request.form)
+    except DatasetMetadataValidationError as exc:
+        return error(str(exc), 400)
+
+    try:
+        dataset = creation.file_draft(
+            user,
+            title,
+            filename,
+            content,
+            description=values["description"] or "",
+            authors=authors,
+            api_publisher=token_owner,
+        )
+    except FileRefused as exc:
+        return error(str(exc), exc.status)
+    except DatasetMetadataValidationError as exc:
+        return error(str(exc), 400)
+    except Exception as exc:  # noqa: BLE001 - v1 answers it as a 400
+        logger.exception("[API UPLOAD] Unexpected error storing a file")
+        return error(f"Unexpected error creating dataset: {exc}", 400)
+
+    return jsonify(DraftV1.dump(dataset)), 201
+
+
 _UPLOAD_ANSWERS = {
     201: ("Draft dataset created", of(DraftV1)),
     400: "A body that does not fit (code invalid_request, with fields), author "
-    "data that does not, or a UVL model that does not parse",
-    413: "A UVL model over 1 MB",
+    "data that does not, a UVL model that does not parse, or a file the hub "
+    "does not take",
+    413: "A UVL model over 1 MB, or a file bigger than its type takes",
     409: "A call with the same Idempotency-Key is still being answered",
     422: "The Idempotency-Key came with another call",
 }
 
 api_upload_dataset.openapi = operation(
-    "Create a draft dataset from a UVL model",
+    "Create a draft dataset from a file",
     scope=WRITE,
-    description="""Takes the model as a file (uvl_file, or file) or as text
-    (uvl_content), as a form or a JSON body. With a token, the model is checked
-    before the draft exists. flamapyIDE posts it with the user's session
-    instead, from its own site. Sending authors is the depositor's declaration
+    description="""On a hub with the UVL layer, takes a UVL model as a file
+    (uvl_file, or file) or as text (uvl_content, or content), as a form or a
+    JSON body. With a token, the model is checked before the draft exists.
+    flamapyIDE posts it with the user's session instead, from its own site.
+    On a hub without it, takes a file of any kind the hub takes, as a file
+    (file, or uvl_file) or as text (content, with its filename), checked as
+    every file that comes in is. Sending authors is the depositor's declaration
     that the co-authors know their name, affiliation and ORCID are published
     with the dataset, permanently; anyone credited can ask from the dataset
     page to be taken off or corrected.""",
@@ -319,7 +391,7 @@ api_upload_dataset.openapi = operation(
 )
 
 api_create_dataset.openapi = operation(
-    "Create a draft dataset from a UVL model, with a token",
+    "Create a draft dataset from a file, with a token",
     scope=WRITE,
     description="""The upload, with a token alone: a session is not read
     here. A token limited to some datasets cannot make another one.""",

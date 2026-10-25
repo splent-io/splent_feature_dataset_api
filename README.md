@@ -27,6 +27,25 @@ new comes beside them:
 - **A trail of every write** (AP-10, `trail.py`), with the token that made
   it, through the framework's `record_event` (kept by splent_feature_audit).
 - **A written versioning policy** (AP-7): [docs/versioning.md](docs/versioning.md).
+- **The upload of any file** (H11): on a hub without the UVL layer,
+  `/api/v1/datasets/upload` takes a file of any kind the hub takes, which
+  hubfile's ingest takes or refuses (below).
+
+## The upload
+
+On a hub with the UVL layer (uvl's `FlamapyService`, `uploads.takes_uvl`),
+the upload takes a UVL model, byte for byte as uvlhub's did: `uvl_file` or
+`file`, or its text as `uvl_content` (or `content`), UTF-8, `.uvl` added to
+a name without it, at most 1 MB and checked by uvl when a token sends it,
+and the answer reads `feature_models_created`.
+
+On a hub without it, it takes one file of any kind: `file` or `uvl_file`,
+or its text as `content` named by `filename` (dataset's
+`creation.file_draft`). Its bytes and name are kept as they came, and
+hubfile's ingest decides, as for every file that comes in: its type by its
+name (`HUBFILE_FILE_EXTENSIONS`; `["*"]` takes any), its size (a 413 past
+what its type takes) and the type's check. `uvl_content` there is a 400:
+such a hub takes no UVL model. Both answer `files_created` besides.
 
 ## Use it in a product
 
@@ -34,10 +53,11 @@ new comes beside them:
 splent feature:add splent_feature_dataset_api
 ```
 
-It requires apikeys 0.10.0 and dataset 0.11.0, the release that stops
-serving the API itself when this feature is installed. Without this feature
-dataset 0.11.0 still serves v1, deprecated, in a product with apikeys; 0.12.0
-no longer will.
+It requires apikeys 0.10.0 and dataset 0.12.0: 0.11.0 stopped serving the
+API itself when this feature is installed, and 0.12.0 makes the upload of
+any file (`creation.file_draft`) and the neutral names this feature reads
+(`landing_url()`, `deposition_id()`). Without this feature dataset still
+serves v1, deprecated, in a product with apikeys.
 
 The line's model gets the node and its constraints from
 [docs/openhubs_spl.uvl.patch](docs/openhubs_spl.uvl.patch): `dataset_api =>
