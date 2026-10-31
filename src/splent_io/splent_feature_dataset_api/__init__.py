@@ -44,6 +44,10 @@ def init_feature(app):
         present=public_ids_of,
         resolve=lineage_ids_of,
     )
+    # API v2's search shows the datasets and files it finds as v2 does.
+    from splent_io.splent_feature_dataset_api.v2 import search
+
+    search.register()
 
 
 def serves_transfers() -> bool:
