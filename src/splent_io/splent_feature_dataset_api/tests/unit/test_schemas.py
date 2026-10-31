@@ -88,10 +88,11 @@ def test_every_route_tells_apidocs_its_scope_and_answers(test_app):
 
     v2 = {e: o for e, o in operations.items() if e.startswith("dataset_api.v2_")}
     v1 = {e: o for e, o in operations.items() if e not in v2}
-    # The transfers' five only in an app with dataset_transfer (DL-17).
+    # The transfers' five of v1 and four of v2 only in an app with
+    # dataset_transfer (DL-17).
     transfers = serves_transfers(test_app)
     assert len(v1) == 16 + (5 if transfers else 0)
-    assert len(v2) == 15
+    assert len(v2) == 15 + (4 if transfers else 0)
     for endpoint, operation in operations.items():
         assert operation["summary"], endpoint
         assert operation["responses"], endpoint

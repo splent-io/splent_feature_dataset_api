@@ -67,8 +67,10 @@ def serve_transfers(state) -> None:
     if not serves_transfers():
         return
     from splent_io.splent_feature_dataset_api import transfers
+    from splent_io.splent_feature_dataset_api.v2 import transfers as v2_transfers
 
     transfers.register(state)
+    v2_transfers.register(state)
 
 
 def lineages_of(user) -> list[tuple[int, str]]:
