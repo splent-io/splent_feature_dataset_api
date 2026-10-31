@@ -28,11 +28,14 @@ def operation(
     responses: dict,
     tags=("Datasets",),
     deprecated: bool = False,
+    errors: tuple = (JSON, ErrorV1),
 ) -> dict:
     """An OpenAPI operation. ``responses`` maps each status to its
     description, or to ``(description, schema)`` for one with a JSON body
-    (an error's is ErrorV1 when it gives none). ``scope`` None: no token
-    (the IDE's session, or the upload's sign-in answer, say what then)."""
+    (an error's is ``errors``, a media type and its schema, when it gives
+    none: v1's ErrorV1 by default, v2's problem+json in v2/docs.py).
+    ``scope`` None: no token (the IDE's session, or the upload's sign-in
+    answer, say what then)."""
     declared = {"tags": list(tags), "summary": summary}
     if description:
         declared["description"] = " ".join(description.split())
@@ -45,21 +48,25 @@ def operation(
     if body is not None:
         declared["requestBody"] = body
     declared["responses"] = {
-        str(status): _response(status, answer) for status, answer in responses.items()
+        str(status): _response(status, answer, errors)
+        for status, answer in responses.items()
     }
     if deprecated:
         declared["deprecated"] = True
     return declared
 
 
-def _response(status: int, answer) -> dict:
+def _response(status: int, answer, errors: tuple = (JSON, ErrorV1)) -> dict:
+    media = JSON
     if isinstance(answer, tuple):
         description, schema = answer
+    elif status >= 400:
+        description, (media, schema) = answer, errors
     else:
-        description, schema = answer, ErrorV1 if status >= 400 else None
+        description, schema = answer, None
     response = {"description": " ".join(description.split())}
     if schema is not None:
-        response["content"] = {JSON: {"schema": schema}}
+        response["content"] = {media: {"schema": schema}}
     return response
 
 

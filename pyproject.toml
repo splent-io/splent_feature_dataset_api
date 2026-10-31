@@ -43,13 +43,13 @@ cli_version = "1.43.0"
 features = ["dataset_transfer"]
 
 [tool.splent.contract]
-description = "REST API v1 of the datasets and their files, out of dataset: fine token scopes, public reads of what is published, tokens limited to some datasets, versioned schemas and the audit trail of every write"
+description = "REST API v1 and v2 of the datasets and their files, out of dataset: fine token scopes, public reads of what is published, tokens limited to some datasets, versioned schemas and the audit trail of every write; v2 with public ids, cursor pages, problem+json, ETags and publication as a resource"
 archetype = "light"
 category = "api"
 tags = ["api", "datasets", "rest", "openapi"]
 
 [tool.splent.contract.provides]
-routes     = ["/api/v1/datasets", "/api/v1/datasets/<int:dataset_id>", "/api/v1/datasets/<int:dataset_id>/files", "/api/v1/datasets/<int:dataset_id>/new-version", "/api/v1/datasets/<int:dataset_id>/publish", "/api/v1/datasets/<int:dataset_id>/summary", "/api/v1/datasets/<int:dataset_id>/transfer", "/api/v1/datasets/<int:dataset_id>/versions", "/api/v1/datasets/concept-doi/<path:concept_doi>", "/api/v1/datasets/doi/<path:doi>", "/api/v1/datasets/transfers", "/api/v1/datasets/transfers/<int:transfer_id>/accept", "/api/v1/datasets/transfers/<int:transfer_id>/cancel", "/api/v1/datasets/transfers/<int:transfer_id>/decline", "/api/v1/datasets/upload", "/api/v1/files/<int:file_id>", "/api/v1/files/<int:file_id>/metadata", "/api/v1/files/<int:file_id>/raw", "/api/v1/me/datasets"]
+routes     = ["/api/v1/datasets", "/api/v1/datasets/<int:dataset_id>", "/api/v1/datasets/<int:dataset_id>/files", "/api/v1/datasets/<int:dataset_id>/new-version", "/api/v1/datasets/<int:dataset_id>/publish", "/api/v1/datasets/<int:dataset_id>/summary", "/api/v1/datasets/<int:dataset_id>/transfer", "/api/v1/datasets/<int:dataset_id>/versions", "/api/v1/datasets/concept-doi/<path:concept_doi>", "/api/v1/datasets/doi/<path:doi>", "/api/v1/datasets/transfers", "/api/v1/datasets/transfers/<int:transfer_id>/accept", "/api/v1/datasets/transfers/<int:transfer_id>/cancel", "/api/v1/datasets/transfers/<int:transfer_id>/decline", "/api/v1/datasets/upload", "/api/v1/files/<int:file_id>", "/api/v1/files/<int:file_id>/metadata", "/api/v1/files/<int:file_id>/raw", "/api/v1/me/datasets", "/api/v2/datasets", "/api/v2/datasets/<public_id>", "/api/v2/datasets/<public_id>/archive", "/api/v2/datasets/<public_id>/files", "/api/v2/datasets/<public_id>/publication", "/api/v2/datasets/<public_id>/versions", "/api/v2/datasets/by-doi/<path:doi>", "/api/v2/files/<int:file_id>", "/api/v2/files/<int:file_id>/content", "/api/v2/me/datasets"]
 routes_manual = ["/api/v1/datasets/<int:dataset_id>/transfer", "/api/v1/datasets/transfers", "/api/v1/datasets/transfers/<int:transfer_id>/accept", "/api/v1/datasets/transfers/<int:transfer_id>/cancel", "/api/v1/datasets/transfers/<int:transfer_id>/decline"]
 blueprints = ["dataset_api_bp"]
 models     = []

@@ -15,6 +15,11 @@ a transfer and its answers, a deletion) is recorded through the framework's
 - the token: ``api_token_id`` and its ``token_prefix``, never the token,
   and whether the answer was the one an Idempotency-Key kept.
 
+API v2's writes are recorded the same way, with ``api_version`` 2 in the
+data: a refusal it raises (a Problem) is recorded as it is answered, and
+what it acts on is the one its resource layer loaded (``g.api_target_id``),
+since its addresses name a dataset by its public id.
+
 The framework adds the request id (nginx's X-Request-ID), the endpoint, the
 method, the address and the user agent. A call nobody is behind (no token,
 no session, or a token that is not valid) is not recorded: a scanner would
@@ -26,7 +31,11 @@ from functools import wraps
 
 from flask import g, make_response, request
 from flask_login import current_user
+from splent_framework.api import Problem, problem_response
 from splent_framework.audit import record_event
+
+#: The prefix of API v2, whose records say so.
+V2_PREFIX = "/api/v2/"
 
 DENIED = {401, 403, 423, 429}
 
@@ -44,18 +53,23 @@ def _body(response) -> dict:
     return body if isinstance(body, dict) else {}
 
 
-def trailed(operation: str, target: str = "dataset"):
+def trailed(operation, target: str = "dataset"):
     """Record each call of the view as ``api.<operation>`` on ``target``,
     the rule argument ``<target>_id`` or, for a call that makes it (the
-    upload), the ``dataset_id`` its answer names."""
-    action = f"api.{operation}"
+    upload), the ``dataset_id`` its answer names. ``operation`` may be a
+    function of no argument that names it for the request (v2's PATCH of a
+    transfer, which accepts, declines or cancels it)."""
 
     def decorator(view):
         @wraps(view)
         def wrapper(*args, **kwargs):
             arguments = dict(request.view_args or {})
-            response = make_response(view(*args, **kwargs))
-            _record(action, target, arguments, response)
+            try:
+                response = make_response(view(*args, **kwargs))
+            except Problem as problem:
+                response = problem_response(problem)
+            name = operation() if callable(operation) else operation
+            _record(f"api.{name}", target, arguments, response)
             return response
 
         return wrapper
@@ -71,11 +85,17 @@ def _record(action: str, target: str, arguments: dict, response) -> None:
     if actor is None:
         return
     body = _body(response)
-    target_id = arguments.get(f"{target}_id") or body.get(f"{target}_id")
+    target_id = (
+        arguments.get(f"{target}_id")
+        or body.get(f"{target}_id")
+        or g.get("api_target_id")
+    )
     data = {
         "status": response.status_code,
         "via": "token" if api_token is not None else "session",
     }
+    if request.path.startswith(V2_PREFIX):
+        data["api_version"] = 2
     if body.get("code"):
         data["code"] = body["code"]
     if target != "dataset" and body.get("dataset_id"):

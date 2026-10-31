@@ -9,6 +9,10 @@ While this feature is installed, dataset serves none of them itself.
 The transfers' (transfers.py) ask splent_feature_dataset_transfer, whose
 offers they are since dataset 0.14.0 (DL-17), and are served in a product
 that has it alone (serves_transfers).
+
+API v2 lives beside v1, under /api/v2, in the v2 package: the datasets, their
+files, versions, publication and transfers, and /api/v2/me/datasets. A token
+limited to some datasets names them there by their public ids.
 """
 
 import importlib.util
@@ -33,7 +37,13 @@ def init_feature(app):
     from splent_io.splent_feature_dataset_api.scopes import register_scopes
 
     register_scopes(transfers=serves_transfers())
-    register_api_resource(DATASET_KIND, _l("Datasets"), choices=lineages_of)
+    register_api_resource(
+        DATASET_KIND,
+        _l("Datasets"),
+        choices=lineages_of,
+        present=public_ids_of,
+        resolve=lineage_ids_of,
+    )
 
 
 def serves_transfers() -> bool:
@@ -81,6 +91,38 @@ def lineages_of(user) -> list[tuple[int, str]]:
         root = dataset.lineage_root_id or dataset.id
         titles.setdefault(root, dataset.ds_meta_data.title)
     return list(titles.items())
+
+
+def public_ids_of(ids) -> dict[int, str]:
+    """The public ids of the datasets ``ids`` names: what API v2 calls the
+    lineages a token is limited to (by their first versions)."""
+    from splent_io.splent_feature_dataset.models import DataSet
+
+    ids = [int(value) for value in ids]
+    if not ids:
+        return {}
+    rows = DataSet.query.with_entities(DataSet.id, DataSet.public_id).filter(
+        DataSet.id.in_(ids)
+    )
+    return {dataset_id: public_id for dataset_id, public_id in rows}
+
+
+def lineage_ids_of(public_ids) -> dict[str, int]:
+    """The lineage each public id belongs to, by its first version's id, as
+    a token keeps it: a token is limited to a lineage by any of its
+    versions."""
+    from splent_io.splent_feature_dataset.models import DataSet
+    from splent_io.splent_feature_dataset.public_ids import normalized
+
+    wanted = {value: normalized(value) for value in public_ids}
+    known = [value for value in wanted.values() if value]
+    if not known:
+        return {}
+    rows = DataSet.query.with_entities(
+        DataSet.public_id, DataSet.id, DataSet.lineage_root_id
+    ).filter(DataSet.public_id.in_(known))
+    roots = {public_id: root or dataset_id for public_id, dataset_id, root in rows}
+    return {value: roots[upper] for value, upper in wanted.items() if upper in roots}
 
 
 def inject_context_vars(app):

@@ -1006,3 +1006,11 @@ api_file_metadata.openapi = operation(
 # The transfers' routes, only in a product with dataset_transfer (DL-17):
 # transfers.py, added as each app registers the blueprint.
 dataset_api_bp.record(serve_transfers)
+
+# API v2, beside v1 on the same blueprint (v2/__init__.py). Imported here so
+# its routes are on the blueprint before it is registered.
+from splent_io.splent_feature_dataset_api.v2 import (  # noqa: E402,F401
+    datasets as _v2_datasets,
+    files as _v2_files,
+    publication as _v2_publication,
+)

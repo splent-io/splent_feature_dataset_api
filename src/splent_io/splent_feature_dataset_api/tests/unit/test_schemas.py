@@ -86,8 +86,12 @@ def test_every_route_tells_apidocs_its_scope_and_answers(test_app):
         if endpoint.startswith("dataset_api.")
     }
 
+    v2 = {e: o for e, o in operations.items() if e.startswith("dataset_api.v2_")}
+    v1 = {e: o for e, o in operations.items() if e not in v2}
     # The transfers' five only in an app with dataset_transfer (DL-17).
-    assert len(operations) == 16 + (5 if serves_transfers(test_app) else 0)
+    transfers = serves_transfers(test_app)
+    assert len(v1) == 16 + (5 if transfers else 0)
+    assert len(v2) == 15
     for endpoint, operation in operations.items():
         assert operation["summary"], endpoint
         assert operation["responses"], endpoint
@@ -97,3 +101,6 @@ def test_every_route_tells_apidocs_its_scope_and_answers(test_app):
     schema = detail["responses"]["200"]["content"]["application/json"]["schema"]
     assert schema["title"] == "DatasetV1"
     assert operations["dataset_api.api_file_metadata"]["deprecated"] is True
+    # v2's errors are problem+json.
+    missing = v2["dataset_api.v2_dataset"]["responses"]["404"]["content"]
+    assert missing["application/problem+json"]["schema"]["title"] == "ProblemV2"
