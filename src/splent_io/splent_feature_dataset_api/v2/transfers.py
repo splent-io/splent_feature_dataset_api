@@ -46,12 +46,18 @@ from splent_io.splent_feature_dataset_api.v2.schemas import (
     TransferV2,
     link,
 )
-from splent_io.splent_feature_dataset_transfer.errors import TooManyOffers
-from splent_io.splent_feature_dataset_transfer.models import (
-    DatasetTransferRequest,
-    DatasetTransferStatus,
-    utcnow,
-)
+
+# The offers are dataset_transfer's, an optional feature: __init__ imports
+# this module only in a product with it, and the guard tells the contract so.
+try:
+    from splent_io.splent_feature_dataset_transfer.errors import TooManyOffers
+    from splent_io.splent_feature_dataset_transfer.models import (
+        DatasetTransferRequest,
+        DatasetTransferStatus,
+        utcnow,
+    )
+except ImportError:
+    pass
 
 dataset_service = service_proxy("DataSetService")
 transfer_service = service_proxy("TransferService")
