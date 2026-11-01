@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "splent_feature_dataset_api"
-version = "0.4.0"
+version = "0.5.0"
 readme = "README.md"
 requires-python = ">=3.13"
 license = "LGPL-3.0-or-later"
@@ -49,7 +49,7 @@ category = "api"
 tags = ["api", "datasets", "rest", "openapi"]
 
 [tool.splent.contract.provides]
-routes     = ["/api/v1/datasets", "/api/v1/datasets/<int:dataset_id>", "/api/v1/datasets/<int:dataset_id>/files", "/api/v1/datasets/<int:dataset_id>/new-version", "/api/v1/datasets/<int:dataset_id>/publish", "/api/v1/datasets/<int:dataset_id>/summary", "/api/v1/datasets/<int:dataset_id>/transfer", "/api/v1/datasets/<int:dataset_id>/versions", "/api/v1/datasets/concept-doi/<path:concept_doi>", "/api/v1/datasets/doi/<path:doi>", "/api/v1/datasets/transfers", "/api/v1/datasets/transfers/<int:transfer_id>/accept", "/api/v1/datasets/transfers/<int:transfer_id>/cancel", "/api/v1/datasets/transfers/<int:transfer_id>/decline", "/api/v1/datasets/upload", "/api/v1/files/<int:file_id>", "/api/v1/files/<int:file_id>/metadata", "/api/v1/files/<int:file_id>/raw", "/api/v1/me/datasets", "/api/v2/datasets", "/api/v2/datasets/<public_id>", "/api/v2/datasets/<public_id>/archive", "/api/v2/datasets/<public_id>/files", "/api/v2/datasets/<public_id>/publication", "/api/v2/datasets/<public_id>/versions", "/api/v2/datasets/by-doi/<path:doi>", "/api/v2/files/<int:file_id>", "/api/v2/files/<int:file_id>/content", "/api/v2/me/datasets", "/api/v2/transfers", "/api/v2/transfers/<int:transfer_id>"]
+routes     = ["/api/v1/datasets", "/api/v1/datasets/<int:dataset_id>", "/api/v1/datasets/<int:dataset_id>/files", "/api/v1/datasets/<int:dataset_id>/new-version", "/api/v1/datasets/<int:dataset_id>/publish", "/api/v1/datasets/<int:dataset_id>/summary", "/api/v1/datasets/<int:dataset_id>/transfer", "/api/v1/datasets/<int:dataset_id>/versions", "/api/v1/datasets/concept-doi/<path:concept_doi>", "/api/v1/datasets/doi/<path:doi>", "/api/v1/datasets/transfers", "/api/v1/datasets/transfers/<int:transfer_id>/accept", "/api/v1/datasets/transfers/<int:transfer_id>/cancel", "/api/v1/datasets/transfers/<int:transfer_id>/decline", "/api/v1/datasets/upload", "/api/v1/files/<int:file_id>", "/api/v1/files/<int:file_id>/metadata", "/api/v1/files/<int:file_id>/raw", "/api/v1/me/datasets", "/api/v2/transfers", "/api/v2/transfers/<int:transfer_id>"]
 routes_manual = ["/api/v1/datasets/<int:dataset_id>/transfer", "/api/v1/datasets/transfers", "/api/v1/datasets/transfers/<int:transfer_id>/accept", "/api/v1/datasets/transfers/<int:transfer_id>/cancel", "/api/v1/datasets/transfers/<int:transfer_id>/decline", "/api/v2/transfers", "/api/v2/transfers/<int:transfer_id>"]
 blueprints = ["dataset_api_bp"]
 models     = []
@@ -61,9 +61,9 @@ translations = ["es"]
 docker     = []
 
 [tool.splent.contract.requires]
-features = ["apikeys>=0.10.0", "auth", "dataset>=0.13.0"]
+features = ["apikeys>=0.10.0", "auth", "dataset>=0.13.0", "dataset_transfer>=0.1.0"]
 features_manual = ["auth"]
-features_optional = ["dataset_transfer>=0.1.0", "explore", "hubfile"]
+features_optional = ["explore", "hubfile"]
 env_vars = []
 signals  = []
 
