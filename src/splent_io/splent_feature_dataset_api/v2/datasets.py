@@ -183,7 +183,7 @@ PUBLIC_SORTS = {
 def v2_datasets():
     """List the published datasets."""
     query = DataSet.query.join(DataSet.ds_meta_data).filter(
-        DatasetAccessPolicy.public_clause()
+        DatasetAccessPolicy.listed_clause()
     )
     for tag in request.args.getlist("tag"):
         tag = " ".join(tag.split())

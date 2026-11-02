@@ -779,10 +779,13 @@ def api_list_datasets():
         wanted = page_request()
     except InvalidPage as exc:
         return exc.answer()
-    clause = _readable_by_token(
-        DatasetAccessPolicy().readable_clause(g.get("api_user"))
+    policy = DatasetAccessPolicy()
+    clause = _readable_by_token(policy.readable_clause(g.get("api_user")))
+    query = _with_what_v1_reads(
+        DataSet.query.filter(
+            clause, policy.not_hidden_clause(g.get("api_user"))
+        ).order_by(DataSet.id)
     )
-    query = _with_what_v1_reads(DataSet.query.filter(clause).order_by(DataSet.id))
     rows, total = paged_query(query, wanted)
     return jsonify(page_body(wanted, total, "datasets", DatasetV1.many(rows)))
 

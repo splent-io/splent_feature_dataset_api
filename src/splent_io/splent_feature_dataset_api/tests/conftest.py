@@ -32,6 +32,7 @@ def _an_open_hub_that_takes_the_files(test_app, monkeypatch):
     monkeypatch.setitem(config, "DATASET_PUBLISH_POLICY", "open")
     monkeypatch.setitem(config, "DATASET_PUBLISH_PAUSED", False)
     monkeypatch.setitem(config, "DATASET_ORCID_CHECK_URL", "")
+    monkeypatch.setitem(config, "APIKEYS_REQUIRED_IDENTITY", "")
     monkeypatch.setitem(config, "HUBFILE_FILE_EXTENSIONS", ["*"])
     monkeypatch.setitem(config, "APIKEYS_SCOPES", [])
     monkeypatch.setitem(config, "APIKEYS_DEFAULT_SCOPES", [])
