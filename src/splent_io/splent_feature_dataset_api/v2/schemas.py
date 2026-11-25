@@ -135,7 +135,7 @@ DatasetV2 = Schema(
         Field(
             "description_format",
             string(
-                "markdown, or html_legacy for HTML inherited from uvlhub 2.12",
+                "markdown, or html_legacy for HTML inherited from version 2.12",
                 enum=["markdown", "html_legacy"],
             ),
             lambda s: s.format,
@@ -527,7 +527,7 @@ PublishInV2 = RequestSchema(
             "authors_declared",
             "bool",
             "The depositor's declaration that the co-authors know, for a draft "
-            "carried over from uvlhub 2.12 that has none",
+            "carried over from version 2.12 that has none",
         ),
     ],
 )

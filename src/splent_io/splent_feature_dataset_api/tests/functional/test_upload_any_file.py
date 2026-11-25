@@ -1,6 +1,6 @@
 """The upload of a hub without the UVL layer (filehub, H11): any file the
 hub takes, through hubfile's ingest, its bytes and its name as they came;
-and the upload of a hub with it, a UVL model, as uvlhub's always was."""
+and the upload of a hub with it, a UVL model, as it always was."""
 
 import io
 
@@ -92,7 +92,7 @@ def test_a_file_bigger_than_its_type_takes_is_a_413(
     assert "readings.csv" in response.get_json()["error"]
 
 
-def test_a_hub_with_the_uvl_layer_takes_the_model_as_uvlhub_did(
+def test_a_hub_with_the_uvl_layer_takes_the_model_as_it_always_did(
     test_client, token, with_uvl
 ):
     """The marketplace's call: uvl_content, the model's name without its

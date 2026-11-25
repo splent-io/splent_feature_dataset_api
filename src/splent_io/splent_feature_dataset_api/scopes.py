@@ -10,7 +10,7 @@
   whose offers they are (DL-17).
 - ``datasets:delete``: delete a draft.
 
-The keys of uvlhub 2.12, and the marketplace's, carry ``read_dataset`` and
+The keys of version 2.12, and the marketplace's, carry ``read_dataset`` and
 ``write_dataset``. Both stay, as aliases (apikeys' scopes.py): a key with
 ``write_dataset`` keeps uploading, publishing, transferring and deleting, a
 client that asks for it is granted the four scopes it stands for, and a
@@ -33,7 +33,7 @@ PUBLISH = "datasets:publish"
 TRANSFER = "datasets:transfer"
 DELETE = "datasets:delete"
 
-#: The scopes of uvlhub 2.12's keys, and what each stands for now.
+#: The scopes of the 2.12 keys, and what each stands for now.
 LEGACY = {
     "read_dataset": (READ,),
     "write_dataset": (WRITE, PUBLISH, TRANSFER, DELETE),

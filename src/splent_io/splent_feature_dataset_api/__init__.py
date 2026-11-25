@@ -2,7 +2,7 @@
 
 The routes are routes.py's, at the addresses dataset served them at up to
 0.10.0 (CO-1). This feature declares what a token may do with them, the
-``datasets:*`` scopes and uvlhub 2.12's names for them (scopes.py), and what
+``datasets:*`` scopes and the 2.12 names for them (scopes.py), and what
 it may be limited to: the account's datasets, a lineage at a time (AP-4).
 While this feature is installed, dataset serves none of them itself.
 

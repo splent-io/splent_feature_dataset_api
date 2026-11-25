@@ -1,7 +1,7 @@
 """What publish and new-version answer, whatever happened (PB-2, PB-4, D5).
 
 The two calls that mint a record keep v1's contract with the clients that
-call them, the marketplace's uvlhub.py first (D5 (a)): 200 only with the
+call them, the marketplace's client first (D5 (a)): 200 only with the
 identifier minted, after waiting for the publication at most
 DATASET_PUBLISH_WAIT seconds, and 202 only to a request that says
 ``Prefer: respond-async``. When the wait runs out the answer is a 503,

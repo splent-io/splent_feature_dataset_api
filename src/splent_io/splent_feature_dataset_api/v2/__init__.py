@@ -1,5 +1,5 @@
-"""API v2 of the datasets, their files, versions, publication and transfers
-(uvlhub3_analisis/12-api-v2.md).
+"""API v2 of the datasets, their files, versions, publication and
+transfers.
 
 v1 (routes.py, transfers.py) stays as it is, frozen. v2 lives beside it, on
 the same blueprint, under /api/v2, and answers the way the framework's

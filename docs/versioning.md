@@ -6,7 +6,7 @@ keeps working for as long as that version is served.
 
 ## v1 only grows
 
-`/api/v1` is frozen in what its clients read: uvlhub 2.12's marketplace
+`/api/v1` is frozen in what its clients read: the marketplace's 2.12
 client, flamapyIDE, the scripts of its users. Within v1 a change is one of
 these, and nothing else:
 
@@ -24,8 +24,8 @@ these, and nothing else:
 
 A key keeps its name, its type and its meaning, a value its format, and a
 status its meaning for the same call. What v1 got wrong in a way a client
-can read (a `created_at` without its zone, a `download` that names uvlhub
-2.12's address, the `url` of a draft that ends in `/doi/None`) stays wrong
+can read (a `created_at` without its zone, a `download` that names the
+2.12 address, the `url` of a draft that ends in `/doi/None`) stays wrong
 in v1, documented in its schema (schemas.py), and is fixed in v2.
 
 The schemas are versioned by name (`DatasetV1`), and each route tells
@@ -45,7 +45,7 @@ another format, a route gone, a 400 that becomes a 422) is v2's.
 3. **The date of the sunset is the contract owner's**, announced in the
    changelog and to the known clients (the marketplace, flamapyIDE) before
    it is set, and at least six months after it.
-4. **A route frozen by a product's contract** (uvlhub_splent's
+4. **A route frozen by a product's contract** (the product's
    `frozen_urls.toml`, CO-1) is removed only once its owner takes it out of
    the manifest.
 
@@ -53,7 +53,7 @@ another format, a route gone, a 400 that becomes a 422) is v2's.
 
 | Route | Since | Why | Sunset |
 |---|---|---|---|
-| `GET /api/v1/files/<id>/metadata` | dataset_api 0.1.0 | No feature keeps a feature model's metadata since uvl merged the UVL layer: every file answers 404 (AP-8) | Frozen by uvlhub's manifest; the contract owner decides |
+| `GET /api/v1/files/<id>/metadata` | dataset_api 0.1.0 | No feature keeps a feature model's metadata since uvl merged the UVL layer: every file answers 404 (AP-8) | Frozen by a product's manifest; the contract owner decides |
 
 ## The address space
 

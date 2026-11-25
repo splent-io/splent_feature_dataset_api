@@ -3,7 +3,7 @@ datasets and /api/v1/files*.
 
 The routes dataset served up to 0.10.0, at the same addresses, with the
 same methods and answers (CO-1, the frozen manifest of the products that
-keep uvlhub's): only their endpoints moved, from ``dataset.*`` to
+keep them): only their endpoints moved, from ``dataset.*`` to
 ``dataset_api.*``. Each says what it needs to the resource layer
 (resource.py), answers with the schemas of schemas.py, and tells apidocs
 both (its ``openapi`` attribute, docs.py). The writes go to the audit trail
@@ -229,7 +229,7 @@ def api_create_dataset():
 def _upload(user, token_owner):
     """The upload once its caller is known: ``token_owner`` when a token
     made it, None for the IDE's session. A UVL model on a hub with the UVL
-    layer, as uvlhub's upload always took, and any file otherwise
+    layer, as the upload always took, and any file otherwise
     (_upload_file)."""
     try:
         values = UploadV1.read(request)
@@ -242,7 +242,7 @@ def _upload(user, token_owner):
     title = values["title"]
     description = values["description"] or ""
     filename = values["filename"]
-    # content is the name of the text on any hub; uvl_content, uvlhub's.
+    # content is the name of the text on any hub; uvl_content, the UVL layer's.
     uvl_content = values["uvl_content"]
     if uvl_content is None:
         uvl_content = values["content"]
@@ -411,7 +411,7 @@ def api_publish_dataset(dataset):
 def _keep_the_declaration(dataset: DataSet, declared) -> None:
     """The depositor's declaration that the co-authors know (credits.py),
     when the call sends it (``authors_declared``) for a dataset whose credit
-    needs one and has none: a draft carried over from uvlhub 2.12. A draft
+    needs one and has none: a draft carried over from version 2.12. A draft
     the upload made with its authors has it already."""
     if (
         credits.declared(declared)
@@ -995,7 +995,7 @@ api_file_metadata.openapi = operation(
     tags=("Files",),
     deprecated=True,
     description="""No feature keeps a feature model's metadata any more, so
-    every file answers 404. Kept for the clients of uvlhub 2.12 until v2. A
+    every file answers 404. Kept for the clients of version 2.12 until v2. A
     dataset's metadata is /api/v1/datasets/<id>.""",
     parameters=[path_parameter("file_id", "The file")],
     responses={

@@ -12,7 +12,7 @@ value, and a new one is only ever added. JSON objects are written with
 their keys sorted, so where it is added does not change a byte of the
 others. What v1 cannot fix without breaking a client waits for v2, whose
 schemas will live beside these: ``created_at`` without its zone,
-``download`` naming uvlhub 2.12's address, a draft's ``url`` and its
+``download`` naming version 2.12's address, a draft's ``url`` and its
 ``/doi/None``.
 
 What a request sends is declared the same way (the ``In`` schemas): its
@@ -292,7 +292,7 @@ DatasetV1 = Schema(
         Field(
             "download",
             string(
-                "uvlhub 2.12's download address, /dataset/download/<id> (v1)",
+                "The download address of version 2.12, /dataset/download/<id> (v1)",
                 format="uri",
             ),
             lambda s: download_url(s.dataset),
@@ -341,7 +341,7 @@ DatasetV1 = Schema(
             nullable(
                 string(
                     "The Markdown its author wrote, null for a description "
-                    "inherited from uvlhub 2.12 as HTML. A client that shows "
+                    "inherited from version 2.12 as HTML. A client that shows "
                     "it renders and cleans it, as the hub does"
                 )
             ),
@@ -752,7 +752,7 @@ class In(NamedTuple):
 
 
 #: The longest note of an offer: its column's, dataset_transfer's
-#: MESSAGE_LENGTH, as uvlhub 2.12 kept it. A literal, so the schemas import
+#: MESSAGE_LENGTH, as version 2.12 kept it. A literal, so the schemas import
 #: in a product without dataset_transfer.
 TRANSFER_MESSAGE_MAX_LENGTH = 500
 
@@ -866,7 +866,7 @@ UploadV1 = RequestSchema(
         In(
             "description",
             "str",
-            "Optional draft description, HTML as a client of uvlhub 2.12 sends "
+            "Optional draft description, HTML as a client of version 2.12 sends "
             "it: cleaned, and kept as inherited HTML",
             wrong_type="description must be a string.",
         ),
@@ -951,7 +951,7 @@ PublishInV1 = RequestSchema(
             "authors_declared",
             "bool",
             "The depositor's declaration that the co-authors know their name, affiliation "
-            "and ORCID are published, for a draft carried over from uvlhub 2.12 that has none",
+            "and ORCID are published, for a draft carried over from version 2.12 that has none",
         ),
     ],
 )

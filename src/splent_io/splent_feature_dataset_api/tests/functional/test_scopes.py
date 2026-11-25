@@ -1,4 +1,4 @@
-"""The scopes of API v1 (AP-4): one per kind of call, and uvlhub 2.12's two
+"""The scopes of API v1 (AP-4): one per kind of call, and the two 2.12
 names standing for them, so its keys and the marketplace's keep working."""
 
 import pytest
@@ -59,7 +59,7 @@ def test_the_aliases_are_never_offered_on_their_own(test_app, fine):
 def test_a_product_that_names_the_old_scopes_offers_the_new_ones(
     test_app, monkeypatch, fine
 ):
-    """uvlhub's settings, untouched: APIKEYS_SCOPES names read_dataset and
+    """A product's 2.12 settings, untouched: APIKEYS_SCOPES names read_dataset and
     write_dataset, and APIKEYS_DEFAULT_SCOPES read_dataset."""
     monkeypatch.setitem(
         test_app.config, "APIKEYS_SCOPES", ["read_dataset", "write_dataset"]
@@ -95,7 +95,7 @@ def test_the_labels_are_translated(test_app):
 
 @pytest.fixture
 def key_of_212(test_client, make_user):
-    """A key carried over from uvlhub 2.12, as the migrator writes it: its
+    """A key carried over from version 2.12, as the migrator writes it: its
     scopes as 2.12 named them, never cleaned."""
     from splent_io.splent_feature_apikeys.services import ApiTokenService
 
@@ -104,7 +104,7 @@ def key_of_212(test_client, make_user):
             user = make_user(email)
             key = "a" * 64
             ApiTokenService().import_token(
-                user.id, key, name="uvlhub 2 key", scopes=scopes
+                user.id, key, name="legacy key", scopes=scopes
             )
             return key
 

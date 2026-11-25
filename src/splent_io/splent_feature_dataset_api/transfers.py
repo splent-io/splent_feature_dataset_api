@@ -8,7 +8,7 @@ to dataset_api_bp as each app registers it (register, at the bottom), with
 the endpoints they always had, ``dataset_api.api_*``. A product without it
 has no transfers, and no route of them.
 
-They answer as uvlhub 2.12's did (CO-1), with what DL-17 changes:
+They answer as version 2.12's did (CO-1), with what DL-17 changes:
 
 - An offer is a 202 whether or not ``email`` or ``user_id`` names an
   account that may sign in, where 2.12 answered 404 "Target account not

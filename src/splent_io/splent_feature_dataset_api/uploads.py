@@ -1,7 +1,7 @@
 """The model a call of API v1 sends, checked before anything is written.
 
 On a hub with the UVL layer (takes_uvl), the upload takes a UVL model, as
-uvlhub's always has. A model sent with a token is checked here,
+it always has. A model sent with a token is checked here,
 synchronously, before the draft exists or a version is published: a new
 version mints a permanent identifier, so what does not parse is refused at
 the door. The check is uvl's (its FlamapyService). The flamapyIDE's session

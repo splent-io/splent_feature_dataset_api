@@ -3,14 +3,14 @@
 The REST API of the datasets and their files, `/api/v1/datasets*`,
 `/api/v1/me/datasets` and `/api/v1/files*`, out of
 [splent_feature_dataset](https://git.splent.io/splent-io/splent_feature_dataset)
-(milestone H7 of uvlhub 3.0). The routes are the ones dataset served up to
+(milestone H7). The routes are the ones dataset served up to
 0.10.0, at the same addresses, with the same methods and the same answers:
-a client of uvlhub 2.12, the marketplace's first, notices nothing. What is
+a client of version 2.12, the marketplace's first, notices nothing. What is
 new comes beside them:
 
 - **Scopes per kind of call** (AP-4): `datasets:read`, `datasets:write`
   (upload), `datasets:publish` (publish and new-version), `datasets:transfer`
-  and `datasets:delete`. uvlhub 2.12's `read_dataset` and `write_dataset` are
+  and `datasets:delete`. The 2.12 scopes `read_dataset` and `write_dataset` are
   aliases that stand for them: a key carried over with `write_dataset` keeps
   publishing.
 - **Public reads.** What is published is read without a token, a number of
@@ -52,8 +52,8 @@ creator asks.
 | `datasets:publish` | Publish a draft or a new version, which mints its identifier | No |
 | `datasets:transfer` | Offer a dataset to another account, and answer or take back an offer; registered only with dataset_transfer | No |
 | `datasets:delete` | Delete a draft | No |
-| `read_dataset` | uvlhub 2.12's, an alias of `datasets:read` | Never offered |
-| `write_dataset` | uvlhub 2.12's, an alias of the four that write | Never offered |
+| `read_dataset` | Version 2.12's, an alias of `datasets:read` | Never offered |
+| `write_dataset` | Version 2.12's, an alias of the four that write | Never offered |
 
 A token limited to some of its owner's datasets acts on those alone, a
 lineage at a time, and reads the rest only where anyone may.
@@ -85,12 +85,12 @@ client goes to a v2 served beside it, and each route of v1 it replaces
 answers with `Deprecation`, `Sunset` once decided, and a `Link` to why
 ([docs/versioning.md](docs/versioning.md)). `GET /api/v1/files/<id>/metadata`,
 which no feature can answer since uvl merged the UVL layer, is deprecated
-and kept while uvlhub's frozen manifest lists it.
+and kept while a product's frozen manifest lists it.
 
 ## The upload
 
 On a hub with the UVL layer (uvl's `FlamapyService`, `uploads.takes_uvl`),
-the upload takes a UVL model, byte for byte as uvlhub's did: `uvl_file` or
+the upload takes a UVL model, byte for byte as it always did: `uvl_file` or
 `file`, or its text as `uvl_content` (or `content`), UTF-8, `.uvl` added to
 a name without it, at most 1 MB and checked by uvl when a token sends it,
 and the answer reads `feature_models_created`.
@@ -105,7 +105,7 @@ such a hub takes no UVL model. Both answer `files_created` besides.
 
 ## The description
 
-A dataset's description is Markdown, or the HTML uvlhub 2.12 stored, kept
+A dataset's description is Markdown, or the HTML version 2.12 stored, kept
 as it is until its owner edits it (dataset's `descriptions.py`, D21). The
 upload takes either:
 

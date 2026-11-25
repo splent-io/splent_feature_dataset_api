@@ -5,8 +5,8 @@ import pytest
 
 from splent_io.splent_feature_dataset_api.tests.helpers import auth, serves_transfers
 
-#: The 19 frozen rules of uvlhub 2.12 (uvlhub_splent's frozen_urls.toml,
-#: rows 9 and 10) and the methods its clients call them with, plus
+#: The 19 frozen rules of version 2.12 (a product's frozen_urls.toml lists
+#: them) and the methods its clients call them with, plus
 #: /api/v1/me/datasets, which dataset added, and POST /api/v1/datasets, new
 #: here.
 RULES = {
@@ -141,7 +141,7 @@ def test_the_bodies_are_the_ones_dataset_answered(test_client, published, token)
 
 def test_every_url_of_a_dataset_answers(test_client, published, token):
     """AP-2: an address a body hands out is one the hub answers, but v1's
-    ``download``, uvlhub 2.12's, which legacy_urls answers."""
+    ``download``, version 2.12's, which legacy_urls answers."""
     body = test_client.get(f"/api/v1/datasets/{published[0]}").get_json()
     urls = [body["url"], body["landing_url"]] + [f["url"] for f in body["files"]]
     by_doi = test_client.get(f"/api/v1/datasets/doi/{body['dataset_doi']}").get_json()

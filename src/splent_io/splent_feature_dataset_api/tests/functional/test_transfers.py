@@ -1,6 +1,6 @@
 """API v1's transfers, through dataset_transfer's TransferService (DL-17).
 
-What uvlhub 2.12 answered stays (CO-1): the methods, the statuses of a call
+What version 2.12 answered stays (CO-1): the methods, the statuses of a call
 that succeeds, its keys and its refusals. What DL-17 changes is checked
 too: an offer to an account that is not there, or is switched off, is the
 202 of any offer, and its sender is not told whom an address belongs to;

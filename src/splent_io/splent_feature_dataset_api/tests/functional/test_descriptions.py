@@ -1,5 +1,5 @@
 """The description API v1 takes and answers (D21): the HTML a client of
-uvlhub 2.12 sends, cleaned and kept as inherited HTML, and Markdown, the new
+version 2.12 sends, cleaned and kept as inherited HTML, and Markdown, the new
 key description_markdown, which wins when both come. Answers keep
 description as HTML, rendered and cleaned, and add the Markdown and its
 format after the keys v1 had."""

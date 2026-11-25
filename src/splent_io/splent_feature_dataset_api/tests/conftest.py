@@ -80,7 +80,7 @@ def mint(test_client):
 @pytest.fixture
 def token(test_client, make_user, mint):
     """A token of a new account, api@example.com, that may do everything,
-    under uvlhub 2.12's names."""
+    under the 2.12 names."""
     with test_client.application.app_context():
         return mint(make_user("api@example.com"), ["read_dataset", "write_dataset"])
 

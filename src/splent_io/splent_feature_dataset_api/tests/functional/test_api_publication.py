@@ -1,7 +1,7 @@
 """API v1's publish and new-version (PB-2, D5 (a), PB-4), as dataset_api
 serves them: what they answer while the record is minted, when it is, and
 when it is not; the Idempotency-Key of v1; and the calls of the
-marketplace's client, uvlhub.py, against them, byte for byte what they were
+marketplace's client against them, byte for byte what they were
 when dataset served them (CO-1).
 
 D5 (a): v1 answers 200 only with the identifier minted, after waiting at
@@ -319,17 +319,17 @@ def test_a_key_that_is_no_key_is_refused(test_client, token, provider, key):
     assert response.get_json()["code"] == "idempotency_key_invalid"
 
 
-# ── The marketplace's client (uvlhub.py) ─────────────────────────────────────
+# ── The marketplace's client ─────────────────────────────────────────────────
 #
-# A faithful reproduction of splent_feature_spl_registry/uvlhub.py, as
+# A faithful reproduction of splent_feature_spl_registry's client, as
 # dataset's tests keep it: the same calls (upload with uvl_file and authors
 # as JSON in a form, publish, new-version with a file, lookup by DOI,
 # versions), the same X-API-Key, and the same reading of the answers
 # (_check_response): 200 and 201 are done; a 5xx of a call that mints is
 # undetermined (it looks for the DOI later, and never sends it again);
 # anything else is a refusal, nothing minted, safe to send again. The frozen
-# rows of /api/v1/datasets* in uvlhub_splent's frozen_urls.toml are the same
-# calls, and the marketplace's key carries write_dataset, uvlhub 2.12's.
+# rows of /api/v1/datasets* in a product's frozen_urls.toml are the same
+# calls, and the marketplace's key carries write_dataset, the 2.12 scope.
 
 
 class Rejected(Exception):
@@ -408,7 +408,7 @@ ADA = {"name": "Lovelace, Ada"}
 
 @pytest.fixture
 def marketplace(test_client, token, monkeypatch):
-    # uvlhub names X-API-Key in APIKEYS_HEADER_ALIASES; the marketplace sends it.
+    # A product names X-API-Key in APIKEYS_HEADER_ALIASES; the marketplace sends it.
     monkeypatch.setitem(
         test_client.application.config, "APIKEYS_HEADER_ALIASES", ["X-API-Key"]
     )
