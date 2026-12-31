@@ -30,14 +30,11 @@ from datetime import datetime, timezone
 
 from flask import current_app, g, jsonify, make_response, request
 from flask_login import current_user
-from splent_framework.db import db
 from splent_framework.managers.csrf_manager import exempt
 from splent_framework.services.service_locator import service_proxy
-from sqlalchemy import and_, or_
-from sqlalchemy.orm import selectinload
 
 from splent_io.splent_feature_apikeys.decorators import bearer_token, resolve_token
-from splent_io.splent_feature_dataset import creation, credits, sign_in_links
+from splent_io.splent_feature_dataset import creation, sign_in_links
 from splent_io.splent_feature_dataset.creation import FileRefused
 from splent_io.splent_feature_dataset.access import DatasetAccessPolicy
 from splent_io.splent_feature_dataset.authors import authors_from_request
@@ -50,7 +47,6 @@ from splent_io.splent_feature_dataset.idempotency import answer_once
 from splent_io.splent_feature_dataset.models import (
     DataSet,
     DatasetStatus,
-    DSMetaData,
 )
 from splent_io.splent_feature_dataset.policy import PublicationHeld, UnderReview
 from splent_io.splent_feature_dataset.publication import (
@@ -124,6 +120,7 @@ from splent_io.splent_feature_dataset_api.scopes import (
     READ,
     WRITE,
 )
+from splent_io.splent_feature_dataset_api.services import DatasetApiService
 from splent_io.splent_feature_dataset_api.trail import trailed
 from splent_io.splent_feature_dataset_api.uploads import (
     NOT_UTF8,
@@ -157,26 +154,6 @@ def _readable_lineage(dataset) -> list[DataSet]:
         if policy.can_read(version, user)
         and (reaches(version) or policy.is_public(version))
     ]
-
-
-def _readable_by_token(clause):
-    """``clause`` (what the token's owner may read), narrowed for a token
-    limited to some lineages: what anyone may read, and those."""
-    ids = restricted_ids()
-    if ids is None:
-        return clause
-    return or_(
-        DatasetAccessPolicy.public_clause(),
-        and_(clause, DataSet.lineage_root_id.in_(sorted(ids))),
-    )
-
-
-def _with_what_v1_reads(query):
-    """Load what the bodies read with the page, not row by row."""
-    options = [selectinload(DataSet.ds_meta_data).selectinload(DSMetaData.authors)]
-    if hasattr(DataSet, "hubfiles"):
-        options.append(selectinload(DataSet.hubfiles))
-    return query.options(*options)
 
 
 # ── The upload ───────────────────────────────────────────────────────────────
@@ -408,20 +385,6 @@ def api_publish_dataset(dataset):
     return answer_once(g.api_user, lambda resumed: _publish(dataset, resumed))
 
 
-def _keep_the_declaration(dataset: DataSet, declared) -> None:
-    """The depositor's declaration that the co-authors know (credits.py),
-    when the call sends it (``authors_declared``) for a dataset whose credit
-    needs one and has none: a draft carried over from version 2.12. A draft
-    the upload made with its authors has it already."""
-    if (
-        credits.declared(declared)
-        and credits.needs_declaration(dataset)
-        and not credits.is_declared(dataset)
-    ):
-        credits.declare(dataset.ds_meta_data, g.api_user)
-        db.session.commit()
-
-
 def _publish(dataset: DataSet, resumed: bool):
     """The publication of ``dataset``. ``resumed``: a call with the same
     Idempotency-Key ran before and did not settle, so a dataset published
@@ -436,7 +399,9 @@ def _publish(dataset: DataSet, resumed: bool):
         return _invalid(exc)
     before = dataset.get_status() is DatasetStatus.PUBLISHING
     asynchronous = answers.asynchronous()
-    _keep_the_declaration(dataset, values["authors_declared"])
+    DatasetApiService().keep_the_declaration(
+        dataset, values["authors_declared"], g.api_user
+    )
     provider = values["provider"]
     try:
         # A pause answers 423 and sends nothing to review: a client cannot
@@ -779,13 +744,7 @@ def api_list_datasets():
         wanted = page_request()
     except InvalidPage as exc:
         return exc.answer()
-    policy = DatasetAccessPolicy()
-    clause = _readable_by_token(policy.readable_clause(g.get("api_user")))
-    query = _with_what_v1_reads(
-        DataSet.query.filter(
-            clause, policy.not_hidden_clause(g.get("api_user"))
-        ).order_by(DataSet.id)
-    )
+    query = DatasetApiService().readable(g.get("api_user"), restricted_ids())
     rows, total = paged_query(query, wanted)
     return jsonify(page_body(wanted, total, "datasets", DatasetV1.many(rows)))
 
@@ -817,17 +776,7 @@ def api_my_datasets():
         wanted = page_request()
     except InvalidPage as exc:
         return exc.answer()
-    public = [DatasetStatus.PUBLISHED.value, DatasetStatus.SYNC_PENDING.value]
-    query = DataSet.query.filter(
-        DataSet.user_id == g.api_user.id,
-        DataSet.status.notin_([*public, DatasetStatus.WITHDRAWN.value]),
-    )
-    ids = restricted_ids()
-    if ids is not None:
-        query = query.filter(DataSet.lineage_root_id.in_(sorted(ids)))
-    query = _with_what_v1_reads(
-        query.order_by(DataSet.created_at.desc(), DataSet.id.desc())
-    )
+    query = DatasetApiService().not_public_of(g.api_user, restricted_ids())
     rows, total = paged_query(query, wanted)
     return jsonify(page_body(wanted, total, "datasets", OwnDatasetV1.many(rows)))
 

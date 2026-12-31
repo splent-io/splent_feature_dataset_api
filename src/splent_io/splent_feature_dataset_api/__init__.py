@@ -35,14 +35,16 @@ DATASET_TRANSFER = "splent_feature_dataset_transfer"
 def init_feature(app):
     from splent_io.splent_feature_dataset_api.resource import DATASET_KIND
     from splent_io.splent_feature_dataset_api.scopes import register_scopes
+    from splent_io.splent_feature_dataset_api.services import DatasetApiService
 
     register_scopes(transfers=serves_transfers())
+    datasets = DatasetApiService()
     register_api_resource(
         DATASET_KIND,
         _l("Datasets"),
-        choices=lineages_of,
-        present=public_ids_of,
-        resolve=lineage_ids_of,
+        choices=datasets.lineages_of,
+        present=datasets.public_ids_of,
+        resolve=datasets.lineage_ids_of,
     )
     # API v2's search shows the datasets and files it finds as v2 does.
     from splent_io.splent_feature_dataset_api.v2 import search
@@ -75,60 +77,6 @@ def serve_transfers(state) -> None:
 
     transfers.register(state)
     v2_transfers.register(state)
-
-
-def lineages_of(user) -> list[tuple[int, str]]:
-    """What ``user`` may limit a token to: each lineage of datasets they own
-    (its first version's id), by the title of its newest version, newest
-    first. A token limited to one reaches every version of it, the ones it
-    publishes later too."""
-    from splent_io.splent_feature_dataset.models import DataSet, DatasetStatus
-
-    rows = (
-        DataSet.query.filter(
-            DataSet.user_id == user.id,
-            DataSet.status != DatasetStatus.WITHDRAWN.value,
-        )
-        .order_by(DataSet.created_at.desc(), DataSet.id.desc())
-        .all()
-    )
-    titles: dict[int, str] = {}
-    for dataset in rows:
-        root = dataset.lineage_root_id or dataset.id
-        titles.setdefault(root, dataset.ds_meta_data.title)
-    return list(titles.items())
-
-
-def public_ids_of(ids) -> dict[int, str]:
-    """The public ids of the datasets ``ids`` names: what API v2 calls the
-    lineages a token is limited to (by their first versions)."""
-    from splent_io.splent_feature_dataset.models import DataSet
-
-    ids = [int(value) for value in ids]
-    if not ids:
-        return {}
-    rows = DataSet.query.with_entities(DataSet.id, DataSet.public_id).filter(
-        DataSet.id.in_(ids)
-    )
-    return {dataset_id: public_id for dataset_id, public_id in rows}
-
-
-def lineage_ids_of(public_ids) -> dict[str, int]:
-    """The lineage each public id belongs to, by its first version's id, as
-    a token keeps it: a token is limited to a lineage by any of its
-    versions."""
-    from splent_io.splent_feature_dataset.models import DataSet
-    from splent_io.splent_feature_dataset.public_ids import normalized
-
-    wanted = {value: normalized(value) for value in public_ids}
-    known = [value for value in wanted.values() if value]
-    if not known:
-        return {}
-    rows = DataSet.query.with_entities(
-        DataSet.public_id, DataSet.id, DataSet.lineage_root_id
-    ).filter(DataSet.public_id.in_(known))
-    roots = {public_id: root or dataset_id for public_id, dataset_id, root in rows}
-    return {value: roots[upper] for value, upper in wanted.items() if upper in roots}
 
 
 def inject_context_vars(app):

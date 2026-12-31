@@ -6,13 +6,7 @@ page at a time, in one query each. One the search still keeps and no one
 may read any more (a dataset withdrawn since it was indexed) is left out.
 """
 
-from splent_io.splent_feature_dataset.access import DatasetAccessPolicy
-from splent_io.splent_feature_dataset.models import DataSet
-from splent_io.splent_feature_dataset_api.v2.datasets import (
-    hubfile_model,
-    totals_of,
-    with_what_v2_reads,
-)
+from splent_io.splent_feature_dataset_api.services import DatasetApiService
 from splent_io.splent_feature_dataset_api.v2.schemas import DatasetV2, FileV2
 
 
@@ -20,14 +14,17 @@ def _ids(documents, key: str) -> list:
     return [document.get(key) for document in documents]
 
 
+def _whole(values) -> list[int]:
+    return [value for value in values if isinstance(value, int)]
+
+
 def present_datasets(documents: list[dict]) -> list:
     """The dataset of each document (its ``dataset_id``, the version the
     search shows), or None."""
     ids = _ids(documents, "dataset_id")
-    wanted = [value for value in ids if isinstance(value, int)]
-    rows = with_what_v2_reads(DataSet.query.filter(DataSet.id.in_(wanted))).all()
-    found = {row.id: row for row in rows if DatasetAccessPolicy.is_public(row)}
-    totals = totals_of(found.values())
+    datasets = DatasetApiService()
+    found = datasets.public_datasets(_whole(ids))
+    totals = datasets.totals_of(found.values())
     return [
         DatasetV2.dump((found[value], totals)) if value in found else None
         for value in ids
@@ -36,13 +33,8 @@ def present_datasets(documents: list[dict]) -> list:
 
 def present_files(documents: list[dict]) -> list:
     """The file of each document (its ``hubfile_id``), or None."""
-    model = hubfile_model()
     ids = _ids(documents, "hubfile_id")
-    if model is None:
-        return [None for _ in ids]
-    wanted = [value for value in ids if isinstance(value, int)]
-    rows = model.query.filter(model.id.in_(wanted)).all()
-    found = {row.id: row for row in rows if DatasetAccessPolicy.is_public(row.dataset)}
+    found = DatasetApiService().public_files(_whole(ids))
     return [FileV2.dump(found[value]) if value in found else None for value in ids]
 
 

@@ -18,13 +18,12 @@ from flask import g, jsonify, request
 from splent_framework.api import Problem, conditional, page_answer
 from splent_framework.managers.csrf_manager import exempt
 from splent_framework.services.service_locator import service_proxy
-from sqlalchemy import or_
 
 from splent_io.splent_feature_dataset.access import DatasetAccessPolicy
 from splent_io.splent_feature_dataset.errors import DatasetOwnershipError
-from splent_io.splent_feature_dataset.models import DataSet
 from splent_io.splent_feature_dataset_api.schemas import of
 from splent_io.splent_feature_dataset_api.scopes import READ, TRANSFER
+from splent_io.splent_feature_dataset_api.services import TransferListService
 from splent_io.splent_feature_dataset_api.trail import trailed
 from splent_io.splent_feature_dataset_api.v2 import PREFIX
 from splent_io.splent_feature_dataset_api.v2 import docs as d
@@ -54,7 +53,6 @@ try:
     from splent_io.splent_feature_dataset_transfer.models import (
         DatasetTransferRequest,
         DatasetTransferStatus,
-        utcnow,
     )
 except ImportError:
     pass
@@ -80,21 +78,6 @@ def _dump(transfer) -> dict:
     return TransferV2.dump((transfer, g.api_user.id))
 
 
-def _lapse_the_overdue(user_id: int) -> None:
-    """Close the caller's pending offers past their expiry before they are
-    listed (TransferService.get closes one as it reads it)."""
-    overdue = DatasetTransferRequest.query.filter(
-        or_(
-            DatasetTransferRequest.from_user_id == user_id,
-            DatasetTransferRequest.to_user_id == user_id,
-        ),
-        DatasetTransferRequest.status == DatasetTransferStatus.PENDING,
-        DatasetTransferRequest.expires_at <= utcnow(),
-    ).all()
-    for transfer in overdue:
-        transfer_service.get(transfer.id)
-
-
 def _choice(name: str, choices) -> str | None:
     value = (request.args.get(name) or "").strip()
     if value and value not in choices:
@@ -106,31 +89,11 @@ def _choice(name: str, choices) -> str | None:
 @api_v2(READ)
 def v2_transfers():
     """List the transfers this account made and received."""
-    user_id = g.api_user.id
     status = _choice("status", STATUSES)
     direction = _choice("direction", DIRECTIONS)
-    _lapse_the_overdue(user_id)
-    query = DatasetTransferRequest.query
-    if direction == "incoming":
-        query = query.filter(DatasetTransferRequest.to_user_id == user_id)
-    elif direction == "outgoing":
-        query = query.filter(DatasetTransferRequest.from_user_id == user_id)
-    else:
-        query = query.filter(
-            or_(
-                DatasetTransferRequest.from_user_id == user_id,
-                DatasetTransferRequest.to_user_id == user_id,
-            )
-        )
-    if status:
-        query = query.filter(
-            DatasetTransferRequest.status == DatasetTransferStatus(status)
-        )
-    ids = restricted_ids()
-    if ids is not None:
-        query = query.join(
-            DataSet, DataSet.id == DatasetTransferRequest.dataset_id
-        ).filter(DataSet.lineage_root_id.in_(sorted(ids)))
+    query = TransferListService().of_account(
+        g.api_user, direction, status, restricted_ids()
+    )
     page = keyset_page(query, [(DatasetTransferRequest.id, "desc")])
     data = [_dump(transfer) for transfer in page.items]
     return conditional(page_answer(data, page), private=True)

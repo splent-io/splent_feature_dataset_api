@@ -14,11 +14,12 @@ from splent_framework.api import Page, Problem, conditional, page_answer, read_l
 from splent_io.splent_feature_dataset.access import DatasetAccessPolicy
 from splent_io.splent_feature_dataset.stacked import optional
 from splent_io.splent_feature_dataset_api import dataset_api_bp
+from splent_io.splent_feature_dataset_api.repositories import hubfile_model
 from splent_io.splent_feature_dataset_api.schemas import of
 from splent_io.splent_feature_dataset_api.scopes import READ
+from splent_io.splent_feature_dataset_api.services import DatasetApiService
 from splent_io.splent_feature_dataset_api.v2 import PREFIX
 from splent_io.splent_feature_dataset_api.v2 import docs as d
-from splent_io.splent_feature_dataset_api.v2.datasets import hubfile_model
 from splent_io.splent_feature_dataset_api.v2.resource import (
     DATASET,
     FILE,
@@ -35,13 +36,12 @@ FILES_TAG = ("Files",)
 @api_v2(READ, DATASET, public=True)
 def v2_dataset_files(dataset):
     """List the files of a dataset."""
-    model = hubfile_model()
-    if model is None:
+    query = DatasetApiService().files_of(dataset)
+    if query is None:
         # A product without hubfile: no dataset has a file.
         page = Page(items=[], limit=read_limit(), total=0)
     else:
-        query = model.query.filter(model.dataset_id == dataset.id)
-        page = keyset_page(query, [(model.id, "asc")])
+        page = keyset_page(query, [(hubfile_model().id, "asc")])
     public = DatasetAccessPolicy.is_public(dataset)
     return vary(
         conditional(page_answer(FileV2.many(page.items), page), private=not public)

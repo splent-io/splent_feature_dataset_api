@@ -55,9 +55,9 @@ from splent_io.splent_feature_dataset.publishing import (
 )
 from splent_io.splent_feature_dataset_api import dataset_api_bp
 from splent_io.splent_feature_dataset_api.answers import POLL_AFTER
-from splent_io.splent_feature_dataset_api.routes import _keep_the_declaration
 from splent_io.splent_feature_dataset_api.schemas import of
 from splent_io.splent_feature_dataset_api.scopes import PUBLISH, READ
+from splent_io.splent_feature_dataset_api.services import DatasetApiService
 from splent_io.splent_feature_dataset_api.trail import trailed
 from splent_io.splent_feature_dataset_api.uploads import (
     NOT_UTF8,
@@ -197,7 +197,9 @@ def _publish(dataset, resumed: bool):
         problem.headers["Location"] = where(dataset)
         raise problem
     values = fields_of(PublishInV2)
-    _keep_the_declaration(dataset, values["authors_declared"])
+    DatasetApiService().keep_the_declaration(
+        dataset, values["authors_declared"], g.api_user
+    )
     provider = (values["provider"] or "").strip() or None
     try:
         # A pause refuses it and sends nothing to review: a client cannot

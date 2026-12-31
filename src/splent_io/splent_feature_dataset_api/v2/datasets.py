@@ -22,10 +22,7 @@ from datetime import datetime, timezone
 
 from flask import g, jsonify, make_response, request, send_file
 from splent_framework.api import Problem, conditional, page_answer
-from splent_framework.db import db
 from splent_framework.services.service_locator import service_proxy
-from sqlalchemy import func
-from sqlalchemy.orm import selectinload
 from werkzeug.datastructures import MultiDict
 
 from splent_io.splent_feature_dataset import authors as author_rules
@@ -44,13 +41,13 @@ from splent_io.splent_feature_dataset.errors import (
 )
 from splent_io.splent_feature_dataset.models import (
     DataSet,
-    DatasetStatus,
     DSMetaData,
     PublicationType,
 )
 from splent_io.splent_feature_dataset_api import dataset_api_bp
 from splent_io.splent_feature_dataset_api.schemas import of
 from splent_io.splent_feature_dataset_api.scopes import DELETE, PUBLISH, READ, WRITE
+from splent_io.splent_feature_dataset_api.services import DatasetApiService
 from splent_io.splent_feature_dataset_api.trail import trailed
 from splent_io.splent_feature_dataset_api.v2 import PREFIX
 from splent_io.splent_feature_dataset_api.v2 import docs as d
@@ -64,7 +61,6 @@ from splent_io.splent_feature_dataset_api.v2.resource import (
     once,
     payload,
     private,
-    readable_clause,
     restricted_ids,
     sort_of,
     vary,
@@ -87,46 +83,13 @@ YES = ("1", "true", "yes", "on")
 # ── What the bodies read ─────────────────────────────────────────────────────
 
 
-def hubfile_model():
-    """hubfile's Hubfile, the files of a dataset (DataSet.hubfiles), or
-    None in a product without it."""
-    relation = getattr(DataSet, "hubfiles", None)
-    return relation.property.mapper.class_ if relation is not None else None
-
-
-def totals_of(datasets) -> dict:
-    """``{dataset id: (files, bytes)}`` of ``datasets``, in one query."""
-    ids = [dataset.id for dataset in datasets]
-    model = hubfile_model()
-    if not ids or model is None:
-        return {}
-    rows = (
-        db.session.query(
-            model.dataset_id,
-            func.count(model.id),
-            func.coalesce(func.sum(model.size), 0),
-        )
-        .filter(model.dataset_id.in_(ids))
-        .group_by(model.dataset_id)
-    )
-    return {dataset_id: (int(count), int(size)) for dataset_id, count, size in rows}
-
-
 def dumped(datasets) -> list[dict]:
-    totals = totals_of(datasets)
+    totals = DatasetApiService().totals_of(datasets)
     return DatasetV2.many((dataset, totals) for dataset in datasets)
 
 
 def dump(dataset) -> dict:
     return dumped([dataset])[0]
-
-
-def with_what_v2_reads(query):
-    """Load what the bodies read with the page, not row by row."""
-    return query.options(
-        selectinload(DataSet.ds_meta_data).selectinload(DSMetaData.authors),
-        selectinload(DataSet.dataset_origin),
-    )
 
 
 def _yes(value) -> bool:
@@ -141,10 +104,14 @@ def _tags(value) -> list[str]:
     return [str(tag) for tag in value]
 
 
+def _argument(name: str) -> str:
+    return (request.args.get(name) or "").strip()
+
+
 def _moment(name: str):
     """The query parameter ``name``, a date or a moment in ISO 8601, as
     the columns hold it (naive UTC); None when it is not sent."""
-    raw = (request.args.get(name) or "").strip()
+    raw = _argument(name)
     if not raw:
         return None
     try:
@@ -182,35 +149,19 @@ PUBLIC_SORTS = {
 @api_v2(READ, public=True)
 def v2_datasets():
     """List the published datasets."""
-    query = DataSet.query.join(DataSet.ds_meta_data).filter(
-        DatasetAccessPolicy.listed_clause()
-    )
-    for tag in request.args.getlist("tag"):
-        tag = " ".join(tag.split())
-        if tag:
-            # Tags are kept comma separated: one is a whole item of the list.
-            listed = func.concat(",", func.replace(DSMetaData.tags, ", ", ","), ",")
-            query = query.filter(listed.contains(f",{tag},", autoescape=True))
+    tags = [" ".join(tag.split()) for tag in request.args.getlist("tag")]
     kind = request.args.get("publication_type")
-    if kind:
-        query = query.filter(DSMetaData.publication_type == _publication_type(kind))
-    for name, compare in (
-        ("published_after", lambda column, moment: column >= moment),
-        ("published_before", lambda column, moment: column < moment),
-    ):
-        moment = _moment(name)
-        if moment is not None:
-            query = query.filter(compare(DataSet.published_at, moment))
-    for name, column in (
-        ("doi", DSMetaData.dataset_doi),
-        ("concept_doi", DSMetaData.dataset_concept_doi),
-        ("provider", DataSet.provider),
-    ):
-        value = (request.args.get(name) or "").strip()
-        if value:
-            query = query.filter(column == value)
+    query = DatasetApiService().published(
+        tags=[tag for tag in tags if tag],
+        publication_type=_publication_type(kind) if kind else None,
+        published_after=_moment("published_after"),
+        published_before=_moment("published_before"),
+        doi=_argument("doi"),
+        concept_doi=_argument("concept_doi"),
+        provider=_argument("provider"),
+    )
     order = sort_of(PUBLIC_SORTS, "-published_at", DataSet.public_id)
-    page = keyset_page(with_what_v2_reads(query), order)
+    page = keyset_page(query, order)
     return vary(conditional(page_answer(dumped(page.items), page)))
 
 
@@ -253,19 +204,11 @@ v2_datasets.openapi = d.operation(
 @api_v2(READ)
 def v2_my_datasets():
     """List the datasets of the token's owner."""
-    query = DataSet.query.join(DataSet.ds_meta_data).filter(
-        DataSet.user_id == g.api_user.id,
-        DataSet.status != DatasetStatus.WITHDRAWN.value,
-    )
-    status = (request.args.get("status") or "").strip()
-    if status:
-        if status not in STATUSES:
-            message = "One of: " + ", ".join(STATUSES)
-            raise Problem(400, "invalid_parameter", message, errors={"status": message})
-        query = query.filter(DataSet.status == status)
-    ids = restricted_ids()
-    if ids is not None:
-        query = query.filter(DataSet.lineage_root_id.in_(sorted(ids)))
+    status = _argument("status")
+    if status and status not in STATUSES:
+        message = "One of: " + ", ".join(STATUSES)
+        raise Problem(400, "invalid_parameter", message, errors={"status": message})
+    query = DatasetApiService().owned_by(g.api_user, status, restricted_ids())
     order = sort_of(
         {
             "created_at": DataSet.created_at,
@@ -275,7 +218,7 @@ def v2_my_datasets():
         "-created_at",
         DataSet.public_id,
     )
-    page = keyset_page(with_what_v2_reads(query), order)
+    page = keyset_page(query, order)
     return vary(conditional(page_answer(dumped(page.items), page), private=True))
 
 
@@ -589,28 +532,18 @@ v2_dataset_by_doi.openapi = d.operation(
 # ── The lineage ──────────────────────────────────────────────────────────────
 
 
-def _latest(root: int) -> str | None:
-    """The public id of the version a client is sent to: the newest one
-    anyone may read."""
-    newest = (
-        DataSet.query.filter(
-            DataSet.lineage_root_id == root, DatasetAccessPolicy.public_clause()
-        )
-        .order_by(DataSet.dataset_version.desc(), DataSet.id.desc())
-        .first()
-    )
-    return newest.public_id if newest is not None else None
-
-
 @dataset_api_bp.route(f"{PREFIX}/datasets/<public_id>/versions", methods=["GET"])
 @api_v2(READ, DATASET, public=True)
 def v2_dataset_versions(dataset):
     """List the versions of a dataset's lineage."""
     root = dataset.lineage_root_id or dataset.id
-    query = DataSet.query.filter(DataSet.lineage_root_id == root, readable_clause())
+    datasets = DatasetApiService()
+    query = datasets.versions(root, g.get("api_user"), restricted_ids())
     order = [(DataSet.dataset_version, "asc"), (DataSet.public_id, "asc")]
-    page = keyset_page(with_what_v2_reads(query), order)
-    response = page_answer(dumped(page.items), page, latest=_latest(root))
+    page = keyset_page(query, order)
+    response = page_answer(
+        dumped(page.items), page, latest=datasets.latest_public_id(root)
+    )
     return vary(conditional(response, private=private()))
 
 

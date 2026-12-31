@@ -37,12 +37,10 @@ from flask import g, make_response, request
 from splent_framework.api import Problem, paginate, problem_response, read_limit
 from splent_framework.managers.csrf_manager import exempt
 from splent_framework.services.service_locator import service_proxy
-from sqlalchemy import and_, or_
 
 from splent_io.splent_feature_apikeys.bearer import authenticate
 from splent_io.splent_feature_dataset.access import DatasetAccessPolicy
 from splent_io.splent_feature_dataset.idempotency import REPLAYED, answer_once
-from splent_io.splent_feature_dataset.models import DataSet
 from splent_io.splent_feature_dataset.stacked import optional
 from splent_io.splent_feature_dataset_api.resource import (
     TOKEN_RESTRICTED,
@@ -197,20 +195,6 @@ def api_v2(
 
 
 # ── What the token reads ─────────────────────────────────────────────────────
-
-
-def readable_clause():
-    """A filter on ``datasets`` keeping what the caller may read, narrowed
-    for a token limited to some lineages to what anyone may read and
-    those."""
-    clause = DatasetAccessPolicy().readable_clause(g.get("api_user"))
-    ids = restricted_ids()
-    if ids is None:
-        return clause
-    return or_(
-        DatasetAccessPolicy.public_clause(),
-        and_(clause, DataSet.lineage_root_id.in_(sorted(ids))),
-    )
 
 
 def private() -> bool:
